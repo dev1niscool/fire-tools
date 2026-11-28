@@ -2,10 +2,11 @@
 """Reproduce the optional Windows Java launcher reference ZIP from publisher files."""
 
 import argparse
+import gzip
 import hashlib
 import shutil
+import tarfile
 import tempfile
-import urllib.error
 import urllib.request
 import zipfile
 import zlib
@@ -18,9 +19,10 @@ STUDIO_HASH = '56a077b4a48ae5029fb952962e68aa0139756fc23d83e74053bbe8595bdc9ab7'
 SOURCE_REVISION = '246094b862b40951e55083d6757384b26269f37a'
 SOURCE_URL = ('https://android.googlesource.com/platform/external/jetbrains/JetBrainsRuntime/'
               '+archive/' + SOURCE_REVISION + '.tar.gz')
-SOURCE_SIZE = 136232802
-SOURCE_HASH = '69c52f7e3fbe249ffaa90a92b556f8aab0f33b7e4633ee03eaa3d9c6772ef29b'
-ARCHIVE_HASH = 'd77213238b13d67ef26a98cb2c8bf84c51cfd9c018d829e70652eea707fc67d4'
+SOURCE_DOWNLOAD_LIMIT = 155 * 1024 * 1024
+# Verified against Git tree 9cd379dbce3ccc7fa7259efa27fbdcfcc96733f9 at SOURCE_REVISION.
+SOURCE_HASH = '8f4f7aff087751657d81a14f80df92a0f464dc3f59139920f9db91d914067d51'
+ARCHIVE_HASH = 'f764af32447128735ec013d13fa7e3b6400b634a4e8a35c9d4b77cfb14982a03'
 
 # Member under android-studio/jbr, raw DEFLATE byte offset and length in the
 # fixed Studio distribution, size after inflation, SHA-256 after inflation.
@@ -43,17 +45,17 @@ MEMBERS = (
 )
 
 
-def download_pinned(url, path, size, expected):
+def download(url, path, max_size, expected=None):
     digest = hashlib.sha256()
     total = 0
     with urllib.request.urlopen(url, timeout=120) as response, path.open('xb') as output:
         while chunk := response.read(1024 * 1024):
             total += len(chunk)
-            if total > size:
+            if total > max_size:
                 raise ValueError('Publisher download exceeds the expected size: ' + url)
             digest.update(chunk)
             output.write(chunk)
-    if total != size or digest.hexdigest() != expected:
+    if expected and (total != max_size or digest.hexdigest() != expected):
         raise ValueError('Publisher download size or SHA-256 mismatch: ' + url)
 
 
@@ -86,13 +88,47 @@ def studio_members(directory):
         # Some CDNs or proxies do not serve ranges. Use the release feed's other
         # publisher URL, verify the complete ZIP, and still check every member below.
         archive = directory / 'android-studio.zip'
-        download_pinned('https://edgedl.me.gvt1.com' + STUDIO_PATH, archive, STUDIO_SIZE, STUDIO_HASH)
+        download('https://edgedl.me.gvt1.com' + STUDIO_PATH, archive, STUDIO_SIZE, STUDIO_HASH)
         with zipfile.ZipFile(archive) as studio:
             result = {name: studio.read('android-studio/jbr/' + name) for name, *_ in MEMBERS}
     for name, _, _, size, expected in MEMBERS:
         if len(result[name]) != size or hashlib.sha256(result[name]).hexdigest() != expected:
             raise ValueError('Studio member size or SHA-256 mismatch: ' + name)
     return result
+
+
+def normalize_source(raw, destination):
+    # Gitiles includes a different time for each requested tar entry. Git
+    # records only file contents, executable bits, symlink targets and paths.
+    # Preserve those in the publisher's Git tree order for a reproducible ZIP.
+    count = 0
+    size = 0
+    with tarfile.open(raw, 'r|gz') as inputs, destination.open('xb') as output:
+        with gzip.GzipFile(filename='', fileobj=output, mode='wb', compresslevel=6, mtime=0) as gzip_stream:
+            with tarfile.open(fileobj=gzip_stream, mode='w|', format=tarfile.PAX_FORMAT) as archive:
+                for original in inputs:
+                    if original.isdir():
+                        continue
+                    if not original.isfile() and not original.issym():
+                        raise ValueError('Unexpected entry in the OpenJDK source archive.')
+                    count += 1
+                    size += original.size
+                    if count > 70859 or size > 2 * 1024**3:
+                        raise ValueError('OpenJDK source tree exceeds expected limits.')
+                    if original.name.startswith('/') or '..' in original.name.split('/'):
+                        raise ValueError('Unsafe path in the OpenJDK source tree.')
+                    item = tarfile.TarInfo(original.name)
+                    if original.issym():
+                        item.type = tarfile.SYMTYPE
+                        item.mode = 0o777
+                        item.linkname = original.linkname
+                        archive.addfile(item)
+                    else:
+                        item.size = original.size
+                        item.mode = 0o755 if original.mode & 0o111 else 0o644
+                        archive.addfile(item, inputs.extractfile(original))
+    if count != 70859:
+        raise ValueError('Incomplete OpenJDK source tree.')
 
 
 def entry(name, compression=zipfile.ZIP_DEFLATED):
@@ -112,7 +148,12 @@ def build(destination):
         members['README.md'] = readme.read_text(encoding='utf-8').encode('utf-8')
         source_name = 'jbr-' + SOURCE_REVISION[:12] + '-source.tar.gz'
         source = work / source_name
-        download_pinned(SOURCE_URL, source, SOURCE_SIZE, SOURCE_HASH)
+        raw_source = work / 'gitiles.tar.gz'
+        download(SOURCE_URL, raw_source, SOURCE_DOWNLOAD_LIMIT)
+        normalize_source(raw_source, source)
+        with source.open('rb') as stream:
+            if hashlib.file_digest(stream, 'sha256').hexdigest() != SOURCE_HASH:
+                raise ValueError('Normalized JBR source differs from the verified publisher tree.')
         staged = work / 'reference.zip'
         with zipfile.ZipFile(staged, 'w') as archive:
             sums = []

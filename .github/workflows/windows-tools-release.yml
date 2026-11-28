@@ -30,7 +30,7 @@ jobs:
           cd dist
           sha256sum -c - <<'SUMS'
           447e8c40d2870edfcd57895732ae82a4586631215d4f54c69001c56851640bd9  fire-tools-windows-x64-tools-0.8.0.zip
-          d77213238b13d67ef26a98cb2c8bf84c51cfd9c018d829e70652eea707fc67d4  fire-tools-reference-java-launcher-25.0.4.1-windows-x64.zip
+          f764af32447128735ec013d13fa7e3b6400b634a4e8a35c9d4b77cfb14982a03  fire-tools-reference-java-launcher-25.0.4.1-windows-x64.zip
           SUMS
       - name: Attach verified files to the prepared release
         if: github.ref == 'refs/tags/v0.8.0'
