@@ -1,0 +1,7 @@
+# Android Studio Java launcher for Windows x64
+
+This is an optional reference copy of `bin/java.exe` from Android Studio Rabbit 2 Patch 3 (2026.2.2.11). It contains the original JetBrains Runtime 25.0.4.1 Windows launcher, the publisher’s runtime release metadata, the java.base notices and the complete corresponding source tree. The launcher needs a matching full Java runtime, including jli.dll and the JVM, to run. For a working Windows x64 Java 21 runtime, extract the Eclipse Temurin JRE ZIP and choose its bin/java.exe. [Temurin Windows x64 JRE](https://adoptium.net/temurin/releases/?version=21&os=windows&arch=x64&package=jre)
+
+The launcher came from android-studio/jbr/bin/java.exe in the publisher’s ZIP. Its SHA-256 is 639484f12a34c2942fe7341fd48d3b2ab27e911bb380ad911144f248cbd3dc78. [Original distribution](https://dl.google.com/android/studio/ide-zips/2026.2.2.11/android-studio-rabbit2-patch3-windows.zip)
+
+The bundled release file identifies source revision 246094b862b40951e55083d6757384b26269f37a. The archive in source/ reproduces that revision’s Git tree, including its build scripts. See legal/java.base/LICENSE and legal/java.base/ADDITIONAL_LICENSE_INFO for GPLv2 and the Classpath Exception. The other publisher notices are included beside them. The launcher and its source retain their upstream licenses. [Source archive](https://android.googlesource.com/platform/external/jetbrains/JetBrainsRuntime/+archive/246094b862b40951e55083d6757384b26269f37a.tar.gz)

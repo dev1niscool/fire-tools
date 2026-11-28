@@ -10,6 +10,7 @@ companion/src/org/firetools/adshelper/BootReceiver.java
 companion/src/org/firetools/adshelper/HelperSettings.java
 companion/src/org/firetools/adshelper/MainActivity.java
 companion/windows-tools/README.txt
+companion/windows-tools/java-reference-README.md
 companion/windows-tools/licenses/aapt-NOTICE.txt
 companion/windows-tools/licenses/apksig-LICENSE.txt
 companion/windows-tools/licenses/conscrypt/LICENSE.txt
@@ -83,6 +84,7 @@ open_fire_toolkit/workflows.py
 pyproject.toml
 release-files.txt
 scripts/build_ads_helper.py
+scripts/package_jbr_reference.py
 scripts/package_personal.py
 scripts/package_release.py
 scripts/package_windows_tools.py

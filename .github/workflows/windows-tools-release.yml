@@ -1,0 +1,51 @@
+name: Publish Windows tools assets
+on:
+  push:
+    tags: [v0.8.0]
+    branches: [verify/windows-tools-0.8.0]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  release-assets:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Build from publisher files and verify reviewed hashes
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          curl -fLsS --proto '=https' --retry 3 -o "$RUNNER_TEMP/build-tools.zip" https://dl.google.com/android/repository/build-tools_r36_windows.zip
+          python scripts/package_windows_tools.py "$RUNNER_TEMP/build-tools.zip" dist/fire-tools-windows-x64-tools-0.8.0.zip
+          python scripts/package_jbr_reference.py dist/fire-tools-reference-java-launcher-25.0.4.1-windows-x64.zip
+          cd dist
+          sha256sum -c - <<'SUMS'
+          447e8c40d2870edfcd57895732ae82a4586631215d4f54c69001c56851640bd9  fire-tools-windows-x64-tools-0.8.0.zip
+          d77213238b13d67ef26a98cb2c8bf84c51cfd9c018d829e70652eea707fc67d4  fire-tools-reference-java-launcher-25.0.4.1-windows-x64.zip
+          SUMS
+      - name: Attach verified files to the prepared release
+        if: github.ref == 'refs/tags/v0.8.0'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          release_id=$(gh release view "$GITHUB_REF_NAME" --json apiUrl --jq '.apiUrl | split("/") | last')
+          for f in dist/*.zip; do
+            name=$(basename "$f")
+            expected="sha256:$(sha256sum "$f" | cut -d' ' -f1)"
+            assets=$(gh api "repos/$GITHUB_REPOSITORY/releases/$release_id/assets")
+            existing=$(jq -r --arg name "$name" '.[] | select(.name == $name) | .digest' <<< "$assets")
+            if [[ "$existing" == "$expected" ]]; then continue; fi
+            if [[ -n "$existing" ]]; then echo "Existing asset has a different digest: $name"; exit 1; fi
+            gh release upload "$GITHUB_REF_NAME" "$f"
+          done
