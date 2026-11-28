@@ -77,7 +77,7 @@ class BundledSelectionTests(unittest.TestCase):
         from open_fire_toolkit.gui import App
         app = App.__new__(App)
         app.apk_paths = [Path("stale.apk")]
-        app.using_bundle = False
+        app.bundle_hashes = None
         app.worker = Mock(busy=False)
         app.review = None
         app.apk_table = Mock()
@@ -89,30 +89,31 @@ class BundledSelectionTests(unittest.TestCase):
         self.assertEqual(app.apk_paths, [])
         _, load, complete = app._start.call_args.args
         paths = tuple(map(Path, ["one.apk", "two.apk", "three.apk", "four.apk"]))
-        with patch("open_fire_toolkit.gui.bundled_apks", side_effect=ValueError("checksum")):
+        with patch("open_fire_toolkit.gui.bundled_hashes", side_effect=ValueError("checksum")):
             with self.assertRaisesRegex(ValueError, "checksum"):
                 load(None)
-        self.assertFalse(app.using_bundle)
+        self.assertFalse(app.bundle_hashes)
         self.assertFalse(app.apk_paths)
-        with patch("open_fire_toolkit.gui.bundled_apks", return_value=paths):
+        hashes = dict.fromkeys(paths, "a" * 64)
+        with patch("open_fire_toolkit.gui.bundled_hashes", return_value=hashes):
             complete(load(None))
-        self.assertTrue(app.using_bundle)
+        self.assertTrue(app.bundle_hashes)
         self.assertEqual(tuple(app.apk_paths), paths)
         app._plan = Mock()
         toolkit = Mock()
         app._plan_play()
         app._plan.call_args.args[1](toolkit, "owner")
-        toolkit.plan_bundled_google_play.assert_called_once_with("owner", paths)
+        toolkit.plan_bundled_google_play.assert_called_once_with("owner", paths, expected_hashes=hashes)
         toolkit.execute.assert_not_called()
         app.files = Mock()
         app.files.askopenfilenames.return_value = ()
         app.root = Mock()
         app._choose_apks()
-        self.assertTrue(app.using_bundle)
+        self.assertTrue(app.bundle_hashes)
         app.files.askopenfilenames.return_value = ('adapter.apk',)
         app._choose_apks()
         self.assertEqual(app.apk_paths, [Path('adapter.apk')])
-        self.assertFalse(app.using_bundle)
+        self.assertFalse(app.bundle_hashes)
 
 
 if __name__ == "__main__":

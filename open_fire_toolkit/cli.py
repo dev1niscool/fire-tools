@@ -9,7 +9,7 @@ from dataclasses import asdict
 from . import __version__
 from .adb import AdbError
 from .apk import ApkError
-from .apk_pack import BUNDLED_HASHES, bundled_apks
+from .apk_pack import bundled_hashes
 from .service import ToolConfig, Toolkit, ToolkitError
 from .feature_catalog import BY_KEY, FEATURES, feature_values, run_feature
 from .tablet_models import tablet_product_name
@@ -113,8 +113,8 @@ def main(argv=None) -> int:
             return 1
         from .apk_checks import check_apk_files, verify_google_apk_files
         try:
-            paths = bundled_apks() if args.bundled else args.apks
-            expected = {path: BUNDLED_HASHES[path.name] for path in paths} if args.bundled else None
+            expected = bundled_hashes() if args.bundled else None
+            paths = tuple(expected) if args.bundled else args.apks
             if args.verify_google:
                 report, success = verify_google_apk_files(
                     paths, sdk=args.sdk, aapt_path=args.aapt, apksigner_jar=args.apksigner_jar,
@@ -164,7 +164,7 @@ def main(argv=None) -> int:
         if args.command == 'play' and args.bundled:
             if demo:
                 raise ValueError('Use sample filenames for --demo. A personal APK pack is for real file verification.')
-            paths = bundled_apks()
+            expected = bundled_hashes()
         if demo:
             from .demo import DemoToolkit
             toolkit = DemoToolkit()
@@ -201,7 +201,7 @@ def main(argv=None) -> int:
             return 0
         if args.command == 'play':
             if args.bundled:
-                plan = toolkit.plan_bundled_google_play(args.serial, paths)
+                plan = toolkit.plan_bundled_google_play(args.serial, tuple(expected), expected_hashes=expected)
             else:
                 plan = toolkit.plan_google_play(args.serial, args.apks)
         elif args.command == 'ads':

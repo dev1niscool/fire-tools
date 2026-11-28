@@ -1,20 +1,26 @@
 <section id="choose-files">
   <h2>Choose APKs for your tablet</h2>
   <p>These scanned builds target the 2023 Fire HD 10 (13th generation, <code>KFTUWI</code>), Android 11/API 30. Play services requires ARM64. In <strong>Connection</strong>, check your tablet’s SDK and ABIs before choosing files. <a href="compatibility.html">Identify your tablet</a> · <a href="firmware.html">Check firmware support</a>.</p>
-  <p>Select the three core files. Add Account Manager for the four-file v46 setup and either adapter for optional sync.</p>
+  <p>For a fresh install, use the four audited files below. The original v46 set used Play Store 36.3.12. Fire Tools now recommends the newer Google-signed Store 52.9.21-24 with Play services 25.20.37 (150400). Existing packs with the original Store still work. Desktop users can also <a href="#newer-apks">choose newer Google APKs</a>.</p>
   <div class="table-scroll"><table>
     <thead><tr><th scope="col">Component</th><th scope="col">When to select it</th><th scope="col">Exact scanned build</th></tr></thead>
     <tbody>
       <tr><th scope="row">Google Account Manager</th><td>Legacy login component for the four-file setup</td><td><a href="https://www.apkmirror.com/apk/google-inc/google-account-manager/google-account-manager-7-1-2-release/google-account-manager--7-1-2-android-apk-download/">7.1.2 · APKMirror</a></td></tr>
       <tr><th scope="row">Google Services Framework</th><td>Core</td><td><a href="https://www.apkmirror.com/apk/google-inc/google-services-framework/google-services-framework-10-6494331-release/google-services-framework-10-6494331-android-apk-download/">10-6494331 · APKMirror</a></td></tr>
       <tr><th scope="row">Google Play services</th><td>Core</td><td><a href="https://www.apkmirror.com/apk/google-inc/google-play-services/google-play-services-25-20-37-release/google-play-services-25-20-37-150400-766884605-android-apk-download/">25.20.37 (150400) · APKMirror</a></td></tr>
-      <tr><th scope="row">Google Play Store</th><td>Core</td><td><a href="https://www.apkmirror.com/apk/google-inc/google-play-store/google-play-store-36-3-12-release/google-play-store-36-3-12-21-0-pr-542033711-2-android-apk-download/">36.3.12-21 · APKMirror</a></td></tr>
+      <tr><th scope="row">Google Play Store</th><td>Core</td><td><a href="https://www.apkmirror.com/apk/google-inc/google-play-store/google-play-store-52-9-21-release/google-play-store-52-9-21-24-0-pr-968642861-5-android-apk-download/">52.9.21-24 · APKMirror</a></td></tr>
       <tr><th scope="row">Google Calendar Sync</th><td>Optional calendar events</td><td><a href="https://gitlab.opengapps.org/opengapps/all/-/blob/b458223777512c97639cb6bb54bfad93047406d7/app/com.google.android.syncadapters.calendar/30/nodpi/2017005136.apk">2021.23.3 · Open GApps</a></td></tr>
       <tr><th scope="row">Google Contacts Sync</th><td>Optional contacts</td><td><a href="https://gitlab.opengapps.org/opengapps/all/-/blob/b458223777512c97639cb6bb54bfad93047406d7/app/com.google.android.syncadapters.contacts/30/nodpi/30.apk">11 · Open GApps</a></td></tr>
     </tbody>
   </table></div>
   <p><a href="apkmirror.html">Check the APKMirror audit</a> for the original v46 files, their Google signing identities and what you can verify on your computer.</p>
   <p>Save standalone <code>.apk</code> files on your computer. Choose <strong>Download APK</strong> on APKMirror or the download button on Open GApps. Split <code>.apkm</code> and <code>.xapk</code> bundles are unsupported.</p>
+</section>
+<section id="newer-apks">
+  <h2>Can I use newer Google APKs?</h2>
+  <p><strong>If Play Store already opens</strong>, keep your installed components. When you’re ready to go online, open <strong>Play Store → profile icon → Settings → About → Update Play Store</strong>. Google delivers Play services updates through the Store on supported devices. On an uncertified tablet, updates may be unavailable. Reconnecting can also let Amazon download Fire OS updates. <a href="https://support.google.com/googleplay/answer/15747876?hl=en">Google’s Store instructions</a> · <a href="https://developers.google.com/android/guides/setup">Play services updates</a> · <a href="updates.html#protected-updater">Keeping your current firmware</a>.</p>
+  <p><strong>For a fresh desktop installation</strong>, you can keep the reference Account Manager and Framework. APKMirror lists newer phone/tablet files that fit API 30 and ARM64, including <a href="https://www.apkmirror.com/apk/google-inc/google-play-services/google-play-services-26-46-32-release/google-play-services-26-46-32-150400-1025220680-2-android-apk-download/">Play services 26.46.32 (150400)</a> and <a href="https://www.apkmirror.com/apk/google-inc/google-play-store/google-play-store-54-4-11-release/google-play-store-54-4-11-29-0-pr-1025789771-4-android-apk-download/">Play Store 54.4.11-29</a>. We checked the listings for these two builds. Stay on the 150400 variant when updating Play services. Compare each file’s SHA-256 with its listing, then select the core files in <strong>Google Play → Choose APKs → Verify and review</strong>.</p>
+  <p><strong>Updating just one component over USB?</strong> Use <strong>Tools → Verify and install local APKs</strong>, choose the single file and review its package name and signer. Keep any newer version already on the tablet.</p>
 </section>
 <section id="personal-bundle">
   <h2>Use a personal APK bundle</h2>
@@ -34,5 +40,5 @@
     <li><strong>Choose Confirm and run.</strong> Fire Tools checks installed bytes for owner user 0. Failure stops the batch after any successful installs. After success, optionally restart via <strong>Connection → Review reboot</strong>, then sign in on the tablet.</li>
   </ol>
   <p>Choose <strong>Google Play → Component status</strong> to see which packages are installed and enabled for the owner. If an updated component is still disabled, Fire Tools reports it. Open Play Store on the tablet to check sign-in.</p>
-  <p class="note">The November 27, 2026 scan reported zero detections. One legacy check timed out on Play services and Play Store. The project tested installation in simulation. Sign-in, sync and certification still need a physical tablet test. <a href="https://github.com/dev1niscool/fire-tools/blob/main/docs/TESTING.md">Scan and test results</a> · <a href="https://support.google.com/android/answer/7165974">Google’s certification guidance</a>.</p>
+  <p class="note">The audit lists the file hashes, scan results and any scanner timeouts for each reference build. The project tested installation in simulation. Sign-in, sync and certification still need a physical tablet test. <a href="https://github.com/dev1niscool/fire-tools/blob/main/docs/TESTING.md">Scan and test results</a> · <a href="https://support.google.com/android/answer/7165974">Google’s certification guidance</a>.</p>
 </section>

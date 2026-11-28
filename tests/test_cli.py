@@ -35,7 +35,7 @@ class CliTests(unittest.TestCase):
     def test_missing_bundle_is_reported_before_opening_adb(self):
         from open_fire_toolkit.apk import ApkError
         for base in (['check-apks'], ['play', '--serial', 'S']):
-            with patch('open_fire_toolkit.cli.bundled_apks', side_effect=ApkError('No personal APK pack')), \
+            with patch('open_fire_toolkit.cli.bundled_hashes', side_effect=ApkError('No personal APK pack')), \
                     patch('open_fire_toolkit.cli.Toolkit', side_effect=AssertionError('No device needed')):
                 code, _, err = self.call(base + ['--bundled'])
             self.assertEqual(code, 1)
@@ -45,11 +45,12 @@ class CliTests(unittest.TestCase):
         serial = 'DEMO_FIRE_HD10'
         paths = (Path('local.apk'),)
         plan = DemoToolkit().plan_google_play(serial, paths)
-        with patch('open_fire_toolkit.cli.bundled_apks', return_value=paths), \
+        hashes = dict.fromkeys(paths, 'a' * 64)
+        with patch('open_fire_toolkit.cli.bundled_hashes', return_value=hashes), \
                 patch('open_fire_toolkit.cli.Toolkit') as toolkit:
             toolkit.return_value.plan_bundled_google_play.return_value = plan
             code, out, _ = self.call(['play', '--serial', serial, '--bundled'])
-            toolkit.return_value.plan_bundled_google_play.assert_called_once_with(serial, paths)
+            toolkit.return_value.plan_bundled_google_play.assert_called_once_with(serial, paths, expected_hashes=hashes)
             toolkit.return_value.execute.assert_not_called()
             self.assertEqual(code, 0)
             self.assertIn('--confirm-token', out)

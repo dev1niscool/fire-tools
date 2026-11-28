@@ -32,14 +32,16 @@ sys.path.insert(0, str(REPO))
 from open_fire_toolkit.apk_checks import SCANNED_FILES
 
 # The simulated package manager reports the manifest identity for each test APK.
-SIZES = {
-    6552461: "com.google.android.gsf.login",
-    4296499: "com.google.android.gsf",
-    228440903: "com.google.android.gms",
-    59468089: "com.android.vending",
-    2450495: "com.google.android.syncadapters.calendar",
-    2763377: "com.google.android.syncadapters.contacts",
+APK_VERSIONS = {
+    6552461: ("com.google.android.gsf.login", 25),
+    4296499: ("com.google.android.gsf", 29),
+    228440903: ("com.google.android.gms", 252037022),
+    59468089: ("com.android.vending", 83631210),
+    106020565: ("com.android.vending", 85292100),
+    2450495: ("com.google.android.syncadapters.calendar", 2017005136),
+    2763377: ("com.google.android.syncadapters.contacts", 30),
 }
+PACKAGE_ORDER = list(dict.fromkeys(package for package, _ in APK_VERSIONS.values()))
 
 
 class QuietFiles(SimpleHTTPRequestHandler):
@@ -53,13 +55,18 @@ def audited_files(directory):
     files = {}
     for path in directory.rglob("*.apk"):
         size = path.stat().st_size
-        if size in SIZES and size not in files:
-            with path.open("rb") as stream:
-                if hashlib.file_digest(stream, "sha256").hexdigest() in SCANNED_FILES:
-                    files[size] = path.resolve()
-    if missing := set(SIZES) - files.keys():
-        raise ValueError("Missing audited APKs for " + ", ".join(SIZES[n] for n in sorted(missing)))
-    return [files[size] for size in reversed(SIZES)]
+        if size not in APK_VERSIONS:
+            continue
+        with path.open("rb") as stream:
+            if hashlib.file_digest(stream, "sha256").hexdigest() not in SCANNED_FILES:
+                continue
+        package, _ = APK_VERSIONS[size]
+        if package in files and files[package].stat().st_size != size:
+            raise ValueError(f"Choose one audited version of {package} per test directory.")
+        files[package] = path.resolve()
+    if missing := set(PACKAGE_ORDER) - files.keys():
+        raise ValueError("Missing audited APKs for " + ", ".join(sorted(missing)))
+    return [files[package] for package in reversed(PACKAGE_ORDER)]
 
 
 def select_real_files(page, paths):
@@ -84,7 +91,7 @@ def change_ads(page, action, *, confirm):
 def connect_for_install(page):
     page.locator("#web-connect").click()
     expect(page.locator("#web-identity")).to_contain_text("KFTUWI")
-    page.evaluate("(sizes) => mockTablet.filesBySize = sizes", {str(k): v for k, v in SIZES.items()})
+    page.evaluate("(sizes) => mockTablet.filesBySize = sizes", {str(k): v for k, v in APK_VERSIONS.items()})
 
 
 def install_and_verify(page, package_ids):
@@ -140,7 +147,7 @@ def run_saved_apks(browser, url, apks):
     if apks:
         ids = ["com.google.android.gsf.login", "com.google.android.gsf",
                "com.google.android.gms", "com.android.vending"]
-        core = [path for path in apks if SIZES[path.stat().st_size] in ids]
+        core = [path for path in apks if APK_VERSIONS[path.stat().st_size][0] in ids]
         assert len(core) == 4
         # Delete the selected copies after saving to prove later installs need no source files.
         with TemporaryDirectory() as selected:
@@ -248,9 +255,9 @@ def run(browser, url, apks):
 
     if apks:
         page.locator("#web-tab-google").click()
-        page.evaluate("(sizes) => mockTablet.filesBySize = sizes", {str(k): v for k, v in SIZES.items()})
+        page.evaluate("(sizes) => mockTablet.filesBySize = sizes", {str(k): v for k, v in APK_VERSIONS.items()})
         select_real_files(page, apks)
-        install_and_verify(page, list(SIZES.values()))
+        install_and_verify(page, PACKAGE_ORDER)
         print("Passed all six real APKs through streamed installs and installed-byte readback.", flush=True)
     else:
         print("Skipped real APK installation; supply --apk-dir to include all six audited files.")
@@ -273,7 +280,7 @@ def run(browser, url, apks):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--apk-dir", type=Path, help="Directory containing the six audited Google APKs")
+    parser.add_argument("--apk-dir", type=Path, help="Directory containing one audited release of each of the six Google components")
     args = parser.parse_args()
     apks = audited_files(args.apk_dir) if args.apk_dir else []
     with TemporaryDirectory() as folder, sync_playwright() as playwright:

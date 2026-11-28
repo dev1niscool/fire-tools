@@ -30,6 +30,7 @@ class FakeAdb:
         self.present = set(OPTIONAL_APPS)
         self.system = {'com.android.providers.calendar', 'com.android.providers.contacts'}
         self.installed_bytes = {}
+        self.version_codes = {}
         self.package_by_bytes = {}
         self.before_install = None
         self.ignore_setting = False
@@ -44,6 +45,10 @@ class FakeAdb:
             return '\n'.join('package:' + name for name in sorted(names))
         if args[:4] == ('pm', 'path', '--user', '0'):
             return f'package:/data/app/{args[-1]}/base.apk'
+        if args[:2] == ('dumpsys', 'package'):
+            package = args[-1]
+            code = self.version_codes.get(package, 1)
+            return f'Packages:\n  Package [{package}] (aa):\n    versionCode={code} minSdk=23'
         if args[:3] == ('stat', '-c', '%s'):
             return str(len(self.installed_bytes[args[3].split('/')[-2]]))
         if args[:4] == ('settings','--user','0','get'): return self.value
@@ -108,13 +113,22 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual(self.adb.installed, [])
 
     def test_bundle_preview_requires_exactly_its_four_reviewed_hashes(self):
-        from open_fire_toolkit.apk_pack import BUNDLED_HASHES
+        from open_fire_toolkit.apk_pack import HD10_APKMIRROR
         base = self.app.plan_ads('SERIAL123')
         sample = self.make_apks()[0]
-        core = tuple(replace(sample, package=name[:-4], sha256=digest) for name, digest in BUNDLED_HASHES.items())
+        variants = {name: digest for digest, (_, name, _) in HD10_APKMIRROR.items()}
+        core = tuple(replace(sample, path=Path(name), package=name[:-4], sha256=digest)
+                     for name, digest in variants.items())
         complete = replace(base, apks=core)
         with patch.object(self.app, 'plan_google_play', return_value=complete):
             self.assertIs(self.app.plan_bundled_google_play('SERIAL123', ()), complete)
+            hashes = {apk.path: apk.sha256 for apk in core}
+            self.assertIs(self.app.plan_bundled_google_play('SERIAL123', tuple(hashes), expected_hashes=hashes), complete)
+            # Another audited version swapped in after the initial bundle selection must fail.
+            old = '03acdf87da98c09239737f56c568e0e8e82262b071081c14633593600664b8fa'
+            hashes[Path('com.android.vending.apk')] = old
+            with self.assertRaisesRegex(ToolkitError, 'personal APK pack'):
+                self.app.plan_bundled_google_play('SERIAL123', tuple(hashes), expected_hashes=hashes)
         changed = replace(core[0], sha256='0' * 64)
         extra = replace(core[0], package='com.google.android.syncadapters.contacts')
         for apks in ((changed, *core[1:]), core[1:], (*core, extra), (*core, core[0])):
@@ -490,6 +504,36 @@ class ServiceTests(unittest.TestCase):
         self.assertNotIn('com.amazon.kindle', warnings[0])
         self.assertIn(warnings[0], messages)
         self.assertIn(store, self.adb.disabled)
+
+    def test_play_checks_installed_codes_at_preview_and_before_any_install(self):
+        apks = self.make_apks()
+        store = apks[-1]
+        paths = [apk.path for apk in apks]
+        with self.verifier(apks):
+            plan = self.app.plan_google_play('SERIAL123', paths)
+            self.adb.present.add(store.package)
+            self.adb.version_codes[store.package] = store.version_code + 1
+            with self.assertRaisesRegex(ToolkitError, r'com\.android\.vending.*newer'):
+                self.app.plan_google_play('SERIAL123', paths)
+            with self.assertRaisesRegex(ToolkitError, r'com\.android\.vending.*newer'):
+                self.apply(plan)
+            self.adb.version_codes[store.package] = 'unknown'
+            with self.assertRaisesRegex(ToolkitError, r'version code.*com\.android\.vending'):
+                self.app.plan_google_play('SERIAL123', paths)
+        self.assertEqual(self.adb.installed, [])
+
+    def test_play_checks_for_newer_component_appearing_during_install(self):
+        apks = self.make_apks()
+        services = apks[1]
+        def update_services(_path):
+            self.adb.present.add(services.package)
+            self.adb.version_codes[services.package] = services.version_code + 1
+        self.adb.before_install = update_services
+        with self.verifier(apks):
+            plan = self.app.plan_google_play('SERIAL123', [apk.path for apk in apks])
+            with self.assertRaisesRegex(ToolkitError, r'com\.google\.android\.gms.*newer.*Completed:.*com\.google\.android\.gsf'):
+                self.apply(plan)
+        self.assertEqual(self.adb.installed, ['00.apk'])
 
     def test_google_play_sync_validates_dependencies_and_enables_only_selected_provider(self):
         core = self.make_apks()

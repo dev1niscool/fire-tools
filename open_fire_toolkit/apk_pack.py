@@ -6,17 +6,16 @@ import os
 from pathlib import Path
 import stat
 
-from .apk import ApkError
+from .apk import ApkError, PLAY_CORE
 from .apk_checks import HD10_APKMIRROR
 
 
-BUNDLED_HASHES = {name: digest for digest, (_, name, _) in HD10_APKMIRROR.items()}
-BUNDLED_SIZES = {name: size for _, name, size in HD10_APKMIRROR.values()}
+PACK_NAMES = tuple(package + '.apk' for package in ('com.google.android.gsf.login', *PLAY_CORE))
 _FILE_MANAGER_METADATA = {'.ds_store', 'desktop.ini', 'thumbs.db'}
 
 
 def _folder(root):
-    return (Path(root) if root is not None else Path(__file__).resolve().parents[1]) / 'google-apks'
+    return (Path(root).absolute() if root is not None else Path(__file__).resolve().parents[1]) / 'google-apks'
 
 
 def pack_available(root=None) -> bool:
@@ -40,7 +39,7 @@ def _members(folder):
     with os.scandir(folder) as entries:
         candidates = (entry for entry in entries if entry.name.lower() not in _FILE_MANAGER_METADATA
                       or not entry.is_file(follow_symlinks=False))
-        return [folder / entry.name for entry in islice(candidates, len(BUNDLED_HASHES) + 1)]
+        return [folder / entry.name for entry in islice(candidates, len(PACK_NAMES) + 1)]
 
 
 def input_apks(inputs):
@@ -52,15 +51,21 @@ def input_apks(inputs):
         paths = [Path(p) for p in inputs]
         if len(paths) == 1 and stat.S_ISDIR(_checked_stat(paths[0]).st_mode):
             paths = _members(paths[0])
-        if len(paths) != len(BUNDLED_HASHES):
+        if len(paths) != len(PACK_NAMES):
             raise ApkError('Choose the four audited Google APKs or a folder containing exactly those four files.')
-        by_size = {size: name for name, size in BUNDLED_SIZES.items()}
+        by_size = {}
+        for _, name, size in HD10_APKMIRROR.values():
+            by_size.setdefault(size, set()).add(name)
         by_name = {}
         for path in paths:
             info = _checked_stat(path)
             if path.suffix.lower() != '.apk' or not stat.S_ISREG(info.st_mode) or info.st_size not in by_size:
                 raise ApkError(f'File is not a recognized standalone Google APK for the HD 10 pack: {path}')
-            name = by_size[info.st_size]
+            names = by_size[info.st_size]
+            if len(names) == 1:
+                name, = names
+            else:
+                name = HD10_APKMIRROR[verify_pack_file(path)][1]
             if name in by_name:
                 raise ApkError(f'Duplicate Google APK candidate for {name}. Select each component once.')
             by_name[name] = path
@@ -69,13 +74,15 @@ def input_apks(inputs):
         raise ApkError(f'Cannot read the selected Google APK files: {exc}') from exc
 
 
-def verify_pack_file(path, name, output=None):
+def verify_pack_file(path, name=None, output=None):
     """Hash a checked file descriptor and optionally copy those same bytes."""
-    size = BUNDLED_SIZES[name]
     try:
         before = _checked_stat(path)
-        if not stat.S_ISREG(before.st_mode) or before.st_size != size:
-            raise ApkError(f'{name} has an unexpected file type or size.')
+        size = before.st_size
+        candidates = {digest for digest, (_, basename, length) in HD10_APKMIRROR.items()
+                      if length == size and (name is None or basename == name)}
+        if not stat.S_ISREG(before.st_mode) or not candidates:
+            raise ApkError(f'{path.name} has an unexpected file type or size.')
         flags = os.O_RDONLY | getattr(os, 'O_NOFOLLOW', 0) | getattr(os, 'O_NONBLOCK', 0) | getattr(os, 'O_BINARY', 0)
         with os.fdopen(os.open(path, flags), 'rb') as source:
             opened = os.fstat(source.fileno())
@@ -95,14 +102,16 @@ def verify_pack_file(path, name, output=None):
             if (source.read(1) or not os.path.samestat(opened, after)
                     or after.st_size != size or after.st_mtime_ns != opened.st_mtime_ns):
                 raise ApkError(f'The Google APK changed during reading: {path}')
-            if digest.hexdigest() != BUNDLED_HASHES[name]:
-                raise ApkError(f'SHA-256 mismatch for {name}. Obtain the exact audited APKMirror build.')
+            actual = digest.hexdigest()
+            if actual not in candidates:
+                raise ApkError(f'SHA-256 mismatch for {path.name}. Obtain an exact audited APKMirror build.')
+            return actual
     except OSError as exc:
-        raise ApkError(f'Cannot read or copy {name}: {exc}') from exc
+        raise ApkError(f'Cannot read or copy {path}: {exc}') from exc
 
 
-def bundled_apks(root=None) -> tuple[Path, ...]:
-    """Return the verified local pack in install order; never access the network."""
+def bundled_hashes(root=None) -> dict[Path, str]:
+    """Pin the exact selected version of each audited file in installation order."""
     folder = _folder(root)
     try:
         members = _members(folder)
@@ -110,9 +119,11 @@ def bundled_apks(root=None) -> tuple[Path, ...]:
         raise ApkError(f'No local Google APK pack found at {folder}. Choose APKs or build a personal copy.') from exc
     except OSError as exc:
         raise ApkError(f'Cannot open the local Google APK pack: {exc}') from exc
-    if {member.name for member in members} != set(BUNDLED_HASHES):
-        raise ApkError('The google-apks folder must contain all four original pack entries and no extra files.')
-    paths = tuple(folder / name for name in BUNDLED_HASHES)
-    for path in paths:
-        verify_pack_file(path, path.name)
-    return paths
+    if {member.name for member in members} != set(PACK_NAMES):
+        raise ApkError('The google-apks folder must contain all four named pack entries and no extra files.')
+    return {folder / name: verify_pack_file(folder / name, name) for name in PACK_NAMES}
+
+
+def bundled_apks(root=None) -> tuple[Path, ...]:
+    """Return the verified local pack in installation order."""
+    return tuple(bundled_hashes(root))

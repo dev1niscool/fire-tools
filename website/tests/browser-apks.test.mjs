@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { inspectApks, previewGoogle } from "../assets/browser-apks.mjs";
@@ -11,6 +12,7 @@ const core = {
   "com.android.vending": [83631210, 59468089, "03acdf87da98c09239737f56c568e0e8e82262b071081c14633593600664b8fa"],
 };
 const provider = "com.android.providers.calendar";
+const updatedStore = [85292100, 106020565, "444e41ee8ef6ec8c55815087c51c28e516ea32f93d856f8bdd0025bb6fc36bc2"];
 
 function calendarFixture(t) {
   const file = new File([new Uint8Array(calendar.size)], "user-chosen-name.apk");
@@ -61,12 +63,35 @@ test("unknown bytes, empty selections and duplicate components cannot become a p
   const {file} = calendarFixture(t);
   await assert.rejects(inspectApks([file, file]), /twice|duplicate|more than once/i);
 });
-test("every pinned file digest is an existing desktop scan record", () => {
+test("audited Store versions occupy one component slot in dependency order", async t => {
+  const originalStore = core["com.android.vending"];
+  const rows = [updatedStore, core["com.google.android.gsf"], originalStore];
+  const bySize = new Map(rows.map(([, size, hash]) => [size, hash]));
+  t.mock.method(crypto.subtle, "digest", async (_, bytes) => Uint8Array.from(Buffer.from(bySize.get(bytes.byteLength), "hex")).buffer);
+  const files = rows.map(([, size]) => ({name: "download.apk", size, arrayBuffer: async () => new ArrayBuffer(size)}));
+  const checked = await inspectApks(files.slice(0, 2));
+  assert.deepEqual(checked.map(row => row.package), ["com.google.android.gsf", "com.android.vending"]);
+  assert.equal(checked[1].code, updatedStore[0]);
+  await assert.rejects(inspectApks(files), /duplicate/i);
+  await assert.rejects(inspectApks(Array(7).fill(files[0])), /one to six/i);
+});
+test("sync-only verifies the actual audited version of each installed dependency", async t => {
+  const {file} = calendarFixture(t);
+  const tablet = new Tablet();
+  tablet.packages.set("com.android.vending", updatedStore);
+  const preview = await previewGoogle(tablet, state, [file]);
+  tablet.packages.set("com.android.vending", core["com.android.vending"]);
+  await assert.rejects(preview.apply(), /changed|review/i);
+  tablet.packages.set("com.android.vending", [updatedStore[0], updatedStore[1], "injected"]);
+  await assert.rejects(previewGoogle(tablet, state, [file]), /differ/i);
+  assert.deepEqual(tablet.writes, []);
+});
+test("the browser's audited Google APK digests match the desktop scan records", () => {
   const js = readFileSync(new URL("../assets/browser-apks.mjs", import.meta.url), "utf8");
-  const py = readFileSync(new URL("../../open_fire_toolkit/apk_checks.py", import.meta.url), "utf8");
-  const fingerprints = new Set(js.match(/[0-9a-f]{64}/g));
-  assert.equal(fingerprints.size, 6);
-  for (const digest of fingerprints) assert.ok(py.includes("'" + digest + "':"), digest);
+  const python = process.env.PYTHON || (process.platform === "win32" ? "python" : "python3");
+  const scanRecords = execFileSync(python, ["-c", "from open_fire_toolkit.apk_checks import SCANNED_FILES;print(*SCANNED_FILES, sep='\\n')"],
+    {cwd: new URL("../../", import.meta.url), encoding: "utf8"});
+  assert.deepEqual(new Set(js.match(/[0-9a-f]{64}/g)), new Set(scanRecords.trim().split(/\r?\n/)));
 });
 test("same-size files without a known digest fail inspection", async () => {
   await assert.rejects(inspectApks([new File([new Uint8Array(calendar.size)], "calendar.apk")]), /audit|recogniz|match/i);

@@ -128,19 +128,11 @@
     if (f.includes("-e")) all = all.filter((n) => data.packages[n] === 0 || data.packages[n] === 1);
     if (f.includes("-s")) all = all.filter((n) => !data.installed[n]);
     if (f.includes("-3")) all = all.filter((n) => data.installed[n]);
-    const versions = {
-      "com.google.android.gsf.login": 25,
-      "com.google.android.gsf": 29,
-      "com.google.android.gms": 252037022,
-      "com.android.vending": 83631210,
-      "com.google.android.syncadapters.calendar": 2017005136,
-      "com.google.android.syncadapters.contacts": 30,
-    };
     return (
       all
         .map(
           (n) =>
-            "package:" + n + (f.includes("--show-versioncode") ? " versionCode:" + (versions[n] || 144) : ""),
+            "package:" + n + (f.includes("--show-versioncode") ? " versionCode:" + (data.installed[n]?.versionCode ?? 144) : ""),
         )
         .join("\n") + "\n"
     );
@@ -277,9 +269,10 @@
         channel.chunks.push(body);
         channel.size += body.length;
         if (channel.size === channel.expect) {
-          const id = data.filesBySize[String(channel.size)];
-          if (!id) throw Error("Unknown size " + channel.size);
-          data.installed[id] = { size: channel.size, blocks: channel.chunks };
+          const record = data.filesBySize[String(channel.size)];
+          if (!record) throw Error("Unknown size " + channel.size);
+          const [id, versionCode] = record;
+          data.installed[id] = { versionCode, size: channel.size, blocks: channel.chunks };
           data.packages[id] = 0;
           data.installs.push(id);
           channel.chunks = [];

@@ -128,9 +128,9 @@
       "Open a terminal in the extracted folder. On Windows PowerShell run .\\launch-windows.cmd. On Linux run sh launch.sh.",
       "Download and extract Google’s SDK Platform-Tools. In Fire Tools → Connection → ADB, browse to adb.exe (Windows) or adb (Linux)."],
     "The regular Fire Tools window is open and the ADB field points to the extracted executable.",
-    [link("Download the source ZIP", "https://github.com/dev1niscool/fire-tools/archive/refs/tags/v0.6.2.zip"),
-      link("Published checksum", "https://github.com/dev1niscool/fire-tools/releases/tag/v0.6.2"),
-      link("How to check the hash", "https://github.com/dev1niscool/fire-tools/blob/v0.6.2/docs/TESTING.md#release-archive"),
+    [link("Download the source ZIP", "https://github.com/dev1niscool/fire-tools/archive/refs/tags/v0.7.0.zip"),
+      link("Published checksum", "https://github.com/dev1niscool/fire-tools/releases/tag/v0.7.0"),
+      link("How to check the hash", "https://github.com/dev1niscool/fire-tools/blob/v0.7.0/docs/TESTING.md#release-archive"),
       link("Download Python", "https://www.python.org/downloads/"),
       link("Download Platform-Tools", "https://developer.android.com/tools/releases/platform-tools"),
       link("Launcher instructions", "setup.html#desktop")]);
@@ -167,7 +167,8 @@
       ? "In Connection, confirm SDK 30 and arm64-v8a before using the 2023 HD 10 download links below. If either differs, choose variants for the values actually reported."
       : "In Connection, confirm API " + api + " and note the ABI list. Choose builds whose minimum Android version fits this API and whose architecture is listed (or universal).";
     const links = reference
-      ? [link("Download the audited HD 10 builds", "google-play.html#choose-files")]
+      ? [link("Download the audited HD 10 builds", "google-play.html#choose-files"),
+        link("Choose newer Play services and Store APKs", "google-play.html#newer-apks")]
       : [link("Google LLC app listings", "https://www.apkmirror.com/apk/google-inc/"),
         link("Variant and signing guidance", "https://github.com/dev1niscool/fire-tools/blob/v0.6.1/docs/GOOGLE-APKS.md#other-download-options-and-device-requirements")];
     links.push(link("Understand the scan records", "apkmirror.html#check-files"));

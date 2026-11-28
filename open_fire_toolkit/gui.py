@@ -8,7 +8,7 @@ from threading import Thread
 from typing import TYPE_CHECKING
 import webbrowser
 
-from .apk_pack import bundled_apks, pack_available
+from .apk_pack import bundled_hashes, pack_available
 from .tablet_models import tablet_product_name
 
 if TYPE_CHECKING:
@@ -92,7 +92,7 @@ class App:
         self.device = None
         self.devices = []
         self.apk_paths: list[Path] = []
-        self.using_bundle = False
+        self.bundle_hashes = None
         self.loaded_apps = []
         self.worker = Worker()
         self.review = None
@@ -714,7 +714,7 @@ class App:
         selected = self.files.askopenfilenames(
             parent=self.root, title="Select local Google Play APKs", filetypes=(("APK files", "*.apk"),),
         )
-        if selected and self.using_bundle:
+        if selected and self.bundle_hashes:
             self._clear_apks()
         self._add_apks(selected)
 
@@ -723,12 +723,12 @@ class App:
             return
         self._clear_apks()
 
-        def loaded(paths):
-            self.using_bundle = True
-            self._add_apks(paths)
+        def loaded(hashes):
+            self.bundle_hashes = hashes
+            self._add_apks(hashes)
             self._append_log("Four APKs match the audited APKMirror builds. Choose Verify and review to check the tablet.")
 
-        self._start("Check personal APK pack", lambda _log: bundled_apks(), loaded)
+        self._start("Check personal APK pack", lambda _log: bundled_hashes(), loaded)
 
     def _demo_apks(self):
         self._clear_apks()
@@ -743,7 +743,7 @@ class App:
         self._sync_controls()
 
     def _clear_apks(self):
-        self.using_bundle = False
+        self.bundle_hashes = None
         self.apk_paths.clear()
         self._clear_table(self.apk_table)
         self._sync_controls()
@@ -819,8 +819,9 @@ class App:
     def _check_apk_files(self):
         from .apk_checks import check_apk_files
         paths = tuple(self.apk_paths)
+        expected = self.bundle_hashes
         title = "APK scan records"
-        self._start(title, lambda _log: check_apk_files(paths)[0],
+        self._start(title, lambda _log: check_apk_files(paths, expected_hashes=expected)[0],
                     lambda report: self._show_tool_output(title, "", report))
 
     def _verify_google_files(self):
@@ -840,17 +841,20 @@ class App:
         if sdk is None:
             return
         paths = tuple(self.apk_paths)
+        expected = self.bundle_hashes
         def show_result(result):
             report, verified = result
             self._show_tool_output(title if verified else "Google signature check failed", "", report)
 
         self._start(title, lambda _log: verify_google_apk_files(
-            paths, sdk=sdk, aapt_path=aapt, apksigner_jar=jar, java_path=java), show_result)
+            paths, sdk=sdk, aapt_path=aapt, apksigner_jar=jar, java_path=java, expected_hashes=expected), show_result)
 
     def _plan_play(self):
         paths = tuple(self.apk_paths)
-        if self.using_bundle:
-            self._plan("Verify personal APK pack", lambda toolkit, serial: toolkit.plan_bundled_google_play(serial, paths))
+        expected = self.bundle_hashes
+        if expected:
+            self._plan("Verify personal APK pack", lambda toolkit, serial:
+                       toolkit.plan_bundled_google_play(serial, paths, expected_hashes=expected))
         else:
             self._plan("Verify local APKs", lambda toolkit, serial: toolkit.plan_google_play(serial, paths))
 

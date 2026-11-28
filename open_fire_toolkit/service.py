@@ -16,10 +16,10 @@ from .apk import (
     ApkInfo, ApkVerifier, ApkError, PLAY_CORE, PLAY_PACKAGES, SYNC_PROVIDERS,
     file_sha256, google_play_order, google_signer_is_trusted, stage_apk,
 )
-from .apk_checks import scan_record
-from .apk_pack import BUNDLED_HASHES
+from .apk_checks import HD10_APKMIRROR, scan_record
+from .apk_pack import PACK_NAMES
 from .package_catalog import OFFERS
-from .package_workflows import OWNER_MODE_COMMANDS, PackageWorkflows
+from .package_workflows import OWNER_MODE_COMMANDS, PackageWorkflows, _installed_version_fields
 from .device_workflows import DeviceWorkflows, _load, _read_file
 from .extra_workflows import ExtraWorkflows
 from .workflows import TransportPlan
@@ -158,7 +158,7 @@ class Toolkit(PackageWorkflows, DeviceWorkflows, ExtraWorkflows):
             apks = google_play_order([verifier.inspect(Path(p)) for p in paths], device.sdk, device.abis)
         except (ApkError, OSError, ValueError) as exc:
             raise ToolkitError(str(exc)) from exc
-        providers = self._play_providers_to_enable(device, apks, verifier)
+        providers = self._prepare_play_device(device, apks, verifier)
         details = []
         for apk in apks:
             details.append(f'Install {apk.package} {apk.version_name} (SDK {apk.min_sdk}+). '
@@ -182,20 +182,38 @@ class Toolkit(PackageWorkflows, DeviceWorkflows, ExtraWorkflows):
         return Plan('Install Google Play components', serial, tuple(details), tuple(warnings),
                     'play', device, tuple(apks), providers_to_enable=providers)
 
-    def plan_bundled_google_play(self, serial: str, paths: Sequence[str | Path]) -> Plan:
+    def plan_bundled_google_play(self, serial: str, paths: Sequence[str | Path], *, expected_hashes=None) -> Plan:
         plan = self.plan_google_play(serial, paths)
         # Compare the signed APK metadata that execute() will stage and recheck.
         # A different Google-signed build may have replaced a file since selection.
-        reviewed = {apk.package + '.apk': apk.sha256 for apk in plan.apks}
-        if len(plan.apks) != len(BUNDLED_HASHES) or reviewed != BUNDLED_HASHES:
+        reviewed = {(apk.package + '.apk', apk.sha256) for apk in plan.apks}
+        trusted = {(name, digest) for digest, (_, name, _) in HD10_APKMIRROR.items()}
+        if (len(plan.apks) != len(PACK_NAMES) or {name for name, _ in reviewed} != set(PACK_NAMES)
+                or not reviewed.issubset(trusted)
+                or (expected_hashes is not None and expected_hashes != {apk.path: apk.sha256 for apk in plan.apks})):
             raise ToolkitError('The four components no longer match the audited personal APK pack. Reload the pack.')
         return plan
 
-    def _play_providers_to_enable(self, device, apks, verifier):
+    def _check_play_version(self, serial, apk, installed):
+        if apk.package not in installed:
+            return
+        dump = self.adb.shell(serial, ('dumpsys', 'package', apk.package))
+        code = _installed_version_fields(dump, apk.package).get('versionCode')
+        if code is None:
+            raise ToolkitError(f'Cannot confirm the installed version code of {apk.package} for user 0. '
+                               'Review the installed app before continuing.')
+        if int(code) > apk.version_code:
+            raise ToolkitError(f'{apk.package} already has a newer installed version '
+                               f'(code {code}, selected {apk.version_code}). Choose a matching or newer signed APK. '
+                               'To update just one app, use Tools → Verify and install local APKs.')
+
+    def _prepare_play_device(self, device, apks, verifier):
         serial = device.serial
         packages = {apk.package for apk in apks}
         providers = {provider for adapter, provider in SYNC_PROVIDERS.items() if adapter in packages}
         installed = set(self.adb.packages(serial))
+        for apk in apks:
+            self._check_play_version(serial, apk, installed)
         account = 'com.google.android.gsf.login'
         if account in installed and account not in packages:
             self._verify_installed_google(device, account, verifier)
@@ -458,11 +476,12 @@ class Toolkit(PackageWorkflows, DeviceWorkflows, ExtraWorkflows):
                     raise ToolkitError('Staged APK verification changed; no APKs were installed.')
                 staged.append(checked)
             staged_order = google_play_order(staged, plan.device.sdk, plan.device.abis)
-            if self._play_providers_to_enable(plan.device, staged_order, verifier) != plan.providers_to_enable:
+            if self._prepare_play_device(plan.device, staged_order, verifier) != plan.providers_to_enable:
                 raise ToolkitError('Sync provider state changed since preview. Review again.')
             for apk in staged_order:
                 if file_sha256(apk.path) != apk.sha256:
                     raise ToolkitError('Staged APK changed during installation; stopped.')
+                self._check_play_version(plan.serial, apk, self.adb.packages(plan.serial))
                 self._install_verified_apk(plan, apk, completed, staging)
                 log(completed[-1])
                 provider = SYNC_PROVIDERS.get(apk.package)

@@ -14,7 +14,7 @@ if __name__ == '__main__':
     sys.path.insert(0, str(ROOT))
 
 from open_fire_toolkit.apk import ApkError
-from open_fire_toolkit.apk_pack import BUNDLED_HASHES, input_apks, verify_pack_file
+from open_fire_toolkit.apk_pack import PACK_NAMES, input_apks, verify_pack_file
 from scripts.package_release import build_release
 
 
@@ -39,14 +39,14 @@ def build_personal(root, destination, inputs) -> Path:
                     raise ValueError('The source release already contains the private pack directory.')
                 if entry.filename != sums:
                     personal.writestr(entry, source.read(entry))
-            for name, digest in BUNDLED_HASHES.items():
+            for name in PACK_NAMES:
                 member = 'google-apks/' + name
                 entry = zipfile.ZipInfo(prefix + member)  # Fixed timestamp for reproducible output.
                 entry.create_system = 3
                 entry.external_attr = 0o100644 << 16
                 entry.compress_type = zipfile.ZIP_STORED  # APKs are already compressed.
                 with personal.open(entry, 'w') as target:
-                    verify_pack_file(selected[name], name, target)
+                    digest = verify_pack_file(selected[name], name, target)
                 manifest += f'{digest}  {member}\n'.encode('ascii')
             personal.writestr(source.getinfo(sums), manifest)
         os.replace(staged, destination)

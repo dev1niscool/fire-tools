@@ -68,10 +68,8 @@ class GoogleSignatureCheckTests(unittest.TestCase):
             self.assertIn(field, report)
 
     def test_bundled_cli_checks_the_hash_of_each_reviewed_file_after_selection(self):
-        from open_fire_toolkit.apk_pack import BUNDLED_HASHES
-        expected = next(iter(BUNDLED_HASHES))
-        selected = self.selected.rename(self.selected.with_name(expected))
-        with (patch('open_fire_toolkit.cli.bundled_apks', return_value=(selected,)),
+        selected = self.selected.rename(self.selected.with_name('com.android.vending.apk'))
+        with (patch('open_fire_toolkit.cli.bundled_hashes', return_value={selected: 'a' * 64}),
               patch('open_fire_toolkit.apk_checks.ApkVerifier') as factory):
             factory.return_value.inspect.return_value = self.info
             for args in (['check-apks', '--bundled'], [*self.options, '--bundled']):
@@ -129,6 +127,7 @@ class GoogleSignatureCheckTests(unittest.TestCase):
         from unittest.mock import Mock
         from open_fire_toolkit.gui import App
         app = App.__new__(App)
+        app.bundle_hashes = None
         app.demo = False
         app.root = object()
         app.device = None
@@ -145,7 +144,8 @@ class GoogleSignatureCheckTests(unittest.TestCase):
             app._verify_google_files()
             verify.assert_not_called()
             app._verify_google_files()
-            verify.assert_called_once_with((self.selected,), sdk=30, aapt_path='aapt', apksigner_jar='jar', java_path='java')
+            verify.assert_called_once_with((self.selected,), sdk=30, aapt_path='aapt', apksigner_jar='jar',
+                                           java_path='java', expected_hashes=None)
             app._show_tool_output.assert_called_once_with('Verify Google signatures', '', 'verified')
             verify.return_value = ('FAILED (1 of 2 verified)', False)
             app._verify_google_files()

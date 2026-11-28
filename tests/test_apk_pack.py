@@ -27,9 +27,8 @@ class PersonalPackTests(unittest.TestCase):
         self.folder.mkdir()
         self.data = {name: b'A' * (10 + index) for index, name in enumerate(NAMES)}
         self.digests = {name: hashlib.sha256(data).hexdigest() for name, data in self.data.items()}
-        self.enterContext(patch.dict(apk_pack.BUNDLED_HASHES, self.digests, clear=True))
-        self.enterContext(patch.dict(apk_pack.BUNDLED_SIZES,
-                                     {name: len(data) for name, data in self.data.items()}, clear=True))
+        self.records = {self.digests[name]: (name, name, len(data)) for name, data in self.data.items()}
+        self.enterContext(patch.dict(apk_pack.HD10_APKMIRROR, self.records, clear=True))
         for name, data in self.data.items():
             (self.folder / name).write_bytes(data)
 
@@ -39,6 +38,29 @@ class PersonalPackTests(unittest.TestCase):
         (self.folder / NAMES[1]).write_bytes(b'X' * 11)
         with self.assertRaisesRegex(ApkError, 'SHA-256'):
             apk_pack.bundled_apks(self.root)
+
+    def test_newer_audited_builds_keep_old_packs_and_record_the_selected_digest(self):
+        name = NAMES[-1]
+        newer = b'New version'
+        digest = hashlib.sha256(newer).hexdigest()
+        # This version shares a length with a different package in the fixture.
+        self.assertEqual(len(newer), len(self.data[NAMES[1]]))
+        with patch.dict(apk_pack.HD10_APKMIRROR, {digest: ('Updated Store', name, len(newer))}):
+            old = apk_pack.bundled_hashes(self.root)
+            selected = self.folder / name
+            self.assertEqual(old[selected], self.digests[name])
+            selected.write_bytes(newer)
+            self.assertEqual(apk_pack.bundled_hashes(self.root)[selected], digest)
+            output = build_personal(self.source, self.root / 'updated.zip', [self.folder])
+            with zipfile.ZipFile(output) as archive:
+                self.assertIn(f'{digest}  google-apks/{name}\n',
+                              archive.read('open-fire-toolkit/SHA256SUMS').decode())
+                self.assertEqual(archive.read('open-fire-toolkit/google-apks/' + name), newer)
+            selected.write_bytes(self.data[NAMES[1]])
+            with self.assertRaisesRegex(ApkError, 'SHA-256'):
+                apk_pack.bundled_hashes(self.root)
+            with self.assertRaisesRegex(ApkError, 'Duplicate'):
+                build_personal(self.source, self.root / 'duplicate.zip', [self.folder])
 
     def test_file_manager_metadata_does_not_become_pack_content(self):
         for name in ('.DS_Store', 'desktop.ini', 'Thumbs.db'):

@@ -1,4 +1,4 @@
-"""Local file fingerprints from the documented 2026-11-27 APK audit."""
+"""Local file fingerprints and scan records for the documented Google APK audits."""
 
 from pathlib import Path
 import tempfile
@@ -8,8 +8,12 @@ from .apk import ApkError, ApkVerifier, PLAY_PACKAGES, check_google_component, f
 
 # These identify whole files, independently of filenames and signing certificates.
 # The evidence and download records are in docs/GOOGLE-APKS.md and docs/TESTING.md.
+# Digest: (audited build, canonical basename in a personal pack, size in bytes).
+HD10_AUDIT_2026_11_28 = {
+    '444e41ee8ef6ec8c55815087c51c28e516ea32f93d856f8bdd0025bb6fc36bc2':
+        ('Google Play Store 52.9.21-24', 'com.android.vending.apk', 106020565),
+}
 HD10_APKMIRROR = {
-    # Digest: (audited build, canonical basename in a personal pack, size in bytes).
     '3324ee2f67d23848ae3d9086f20ada10f2cb0dbb6d202067b918cc4fb4d167be':
         ('Google Account Manager 7.1.2', 'com.google.android.gsf.login.apk', 6552461),
     '32156365bcff60f2a0576abe1f15ef7e2b705aea9536bfcbd6fef784d131ccb5':
@@ -18,6 +22,7 @@ HD10_APKMIRROR = {
         ('Google Play services 25.20.37', 'com.google.android.gms.apk', 228440903),
     '03acdf87da98c09239737f56c568e0e8e82262b071081c14633593600664b8fa':
         ('Google Play Store 36.3.12-21', 'com.android.vending.apk', 59468089),
+    **HD10_AUDIT_2026_11_28,
 }
 SCANNED_FILES = {
     **{digest: record[0] for digest, record in HD10_APKMIRROR.items()},
@@ -25,6 +30,7 @@ SCANNED_FILES = {
     'e6c7f541dba8c334ff416ea6e63df6c6b2a5991db54ac99b5c97d0f2b62068b3': 'Google Contacts Sync 11',
 }
 PARTIAL_CHECK = {
+    '444e41ee8ef6ec8c55815087c51c28e516ea32f93d856f8bdd0025bb6fc36bc2',
     '1db5544caff5d45b0e8bdf9d4beeaf26621457418b7d66807ae5583c47491f07',
     '03acdf87da98c09239737f56c568e0e8e82262b071081c14633593600664b8fa',
 }
@@ -34,7 +40,8 @@ def scan_record(digest):
     name = SCANNED_FILES.get(digest)
     if name is None:
         return 'No local scan record for these bytes. A different release has a different hash.'
-    result = f'Matches scanned file: {name}. ClamAV reported zero detections on 2026-11-27.'
+    date = '2026-11-28' if digest in HD10_AUDIT_2026_11_28 else '2026-11-27'
+    result = f'Matches scanned file: {name}. ClamAV reported zero detections on {date}.'
     if digest in PARTIAL_CHECK:
         result += ' One legacy Android scanner check timed out.'
     return result

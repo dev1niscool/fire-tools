@@ -22,7 +22,7 @@ function database(t, stored, options = {}) {
             if (action === "add") {
               assert.equal(stored, undefined, "a previously saved record must never be replaced");
               stats.added++;
-              stored = options.unreadableAfterCommit ? {} : value;
+              stored = options.readbackAfterCommit ?? value;
             }
             stats.commits++;
             tx.oncomplete();
@@ -96,6 +96,7 @@ function fourFiles(t) {
     [4296499, "32156365bcff60f2a0576abe1f15ef7e2b705aea9536bfcbd6fef784d131ccb5"],
     [228440903, "1db5544caff5d45b0e8bdf9d4beeaf26621457418b7d66807ae5583c47491f07"],
     [59468089, "03acdf87da98c09239737f56c568e0e8e82262b071081c14633593600664b8fa"],
+    [106020565, "444e41ee8ef6ec8c55815087c51c28e516ea32f93d856f8bdd0025bb6fc36bc2"],
   ]);
   // Simulate hashing for a small unit test. The real-file Chromium smoke covers
   // all four full-size APKs and exercises the native IndexedDB implementation.
@@ -113,7 +114,7 @@ function fourFiles(t) {
   const descriptor = Object.getOwnPropertyDescriptor(globalThis, "File");
   Object.defineProperty(globalThis, "File", {configurable: true, writable: true, value: SimulatedFile});
   t.after(() => Object.defineProperty(globalThis, "File", descriptor));
-  return [...hashes.keys()].map(size => {
+  return [...sizes.values()].map(size => {
     const file = new File(["test"], "original.apk");
     Object.defineProperty(file, "size", {value: size});
     Object.defineProperty(file, "arrayBuffer", {value: async () => ({byteLength: size})});
@@ -122,7 +123,7 @@ function fourFiles(t) {
 }
 
 test("only a fresh authenticated database readback marks the pack ready", async t => {
-  const stats = database(t, undefined, {unreadableAfterCommit: true});
+  const stats = database(t, undefined, {readbackAfterCommit: {}});
   await assert.rejects(savePack(fourFiles(t)), /damaged/i);
   assert.equal(stats.added, 1);
 });
@@ -135,6 +136,24 @@ test("saving the same complete set twice reuses the first verified copy", async 
   assert.equal(stats.added, 1);
   await forgetPack();
   await assert.rejects(loadPack(), /no saved/i);
+});
+
+test("both existing and newly persisted packs must match the selected versions", async t => {
+  const original = fourFiles(t);
+  const updated = new File(["test"], "updated.apk");
+  Object.defineProperty(updated, "size", {value: 106020565});
+  const replacement = [...original.slice(0, 3), updated];
+  await t.test("existing saved set", async t => {
+    const stats = database(t, original);
+    await assert.rejects(savePack(replacement), /different.*[Ff]orget/);
+    assert.equal(stats.added, 0);
+    assert.deepEqual(await loadPack(), original);
+  });
+  await t.test("first save readback contains a different audited version", async t => {
+    const stats = database(t, undefined, {readbackAfterCommit: replacement});
+    await assert.rejects(savePack(original), /different.*[Ff]orget/);
+    assert.equal(stats.added, 1);
+  });
 });
 
 test("a damaged existing set requires explicit removal before replacing it", async t => {
