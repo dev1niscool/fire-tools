@@ -251,12 +251,15 @@ class App:
             windows, "Choose Windows tools folder...", self._browse_windows_tools,
             condition=lambda: not self.fixed_toolkit,
         ).pack(side="left", padx=6)
-        self._button(windows, "Windows setup guide", lambda: self._open(WINDOWS_SETUP_GUIDE)).pack(side="left")
         guides = ttk.Frame(tab, style="Panel.TFrame")
         guides.pack(fill="x", pady=(4, 8))
-        self._button(guides, "Google Platform-Tools", lambda: self._open(PLATFORM_TOOLS)).pack(side="left")
-        self._button(guides, "Google Build Tools", lambda: self._open(BUILD_TOOLS)).pack(side="left", padx=6)
-        self._button(guides, "USB driver guide", lambda: self._open(USB_DRIVER_GUIDE)).pack(side="left")
+        for label, url in (
+            ("Windows setup guide", WINDOWS_SETUP_GUIDE), ("Platform-Tools", PLATFORM_TOOLS),
+            ("Build-Tools", BUILD_TOOLS), ("USB drivers", USB_DRIVER_GUIDE),
+        ):
+            link = self._button(guides, label, lambda url=url: self._open(url))
+            link.configure(width=0)
+            link.pack(side="left", padx=(0, 5))
         if self.fixed_toolkit:
             self._description(tab, "Tool paths are managed by the active toolkit.").pack(fill="x")
         else:
