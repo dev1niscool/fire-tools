@@ -16,7 +16,9 @@ if TYPE_CHECKING:
     from .workflows import TransportPlan, WorkflowPlan
 
 
-WINDOWS_TOOLS = "https://dev1niscool.github.io/fire-tools/setup.html#windows-tools"
+WINDOWS_TOOLS_ZIP = ("https://github.com/dev1niscool/fire-tools/releases/download/v0.8.0/"
+                     "fire-tools-windows-x64-tools-0.8.0.zip")
+WINDOWS_SETUP_GUIDE = "https://dev1niscool.github.io/fire-tools/setup.html#windows-tools"
 PLATFORM_TOOLS = "https://developer.android.com/tools/releases/platform-tools"
 BUILD_TOOLS = "https://developer.android.com/tools/releases/build-tools"
 AMAZON_DEVICES = "https://www.amazon.com/mycd"
@@ -244,11 +246,12 @@ class App:
             browse.grid(row=row, column=column + 2, pady=2)
         windows = ttk.Frame(tab, style="Panel.TFrame")
         windows.pack(fill="x", pady=(5, 0))
-        self._button(windows, "Windows tool downloads", lambda: self._open(WINDOWS_TOOLS)).pack(side="left")
+        self._button(windows, "Download Windows tools", lambda: self._open(WINDOWS_TOOLS_ZIP)).pack(side="left")
         self._button(
             windows, "Choose Windows tools folder...", self._browse_windows_tools,
             condition=lambda: not self.fixed_toolkit,
         ).pack(side="left", padx=6)
+        self._button(windows, "Windows setup guide", lambda: self._open(WINDOWS_SETUP_GUIDE)).pack(side="left")
         guides = ttk.Frame(tab, style="Panel.TFrame")
         guides.pack(fill="x", pady=(4, 8))
         self._button(guides, "Google Platform-Tools", lambda: self._open(PLATFORM_TOOLS)).pack(side="left")
@@ -627,7 +630,7 @@ class App:
                 path = (directory / relative).resolve()
                 if not path.is_relative_to(directory) or not path.is_file():
                     raise ValueError(f"Could not find {relative} inside this folder. "
-                                     "Open Windows tool downloads and follow the steps for prepare-windows-tools.cmd.")
+                                     "Open Windows setup guide and follow the steps for prepare-windows-tools.cmd.")
         except (ValueError, OSError, RuntimeError) as error:
             self._show_error("Choose Windows tools folder", error)
             return

@@ -138,7 +138,7 @@ class WindowsToolFolderTests(unittest.TestCase):
             app.files.askdirectory.return_value = str(folder)
             app._browse_windows_tools()
             app._show_error.assert_called_once()
-            self.assertIn("Windows tool downloads", str(app._show_error.call_args))
+            self.assertIn("Windows setup guide", str(app._show_error.call_args))
             for variable in app.paths:
                 variable.set.assert_not_called()
             for relative in ("platform-tools/AdbWinApi.dll", "platform-tools/AdbWinUsbApi.dll",

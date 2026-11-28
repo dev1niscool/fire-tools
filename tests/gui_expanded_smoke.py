@@ -75,8 +75,10 @@ def smoke(root):
     assert root.title() == "Fire Tools · Demo"
     assert button(root, "Choose Windows tools folder...").instate(["disabled"])
     with patch("open_fire_toolkit.gui.webbrowser.open_new_tab") as open_tab:
-        click(root, "Windows tool downloads")
+        click(root, "Download Windows tools")
+        click(root, "Windows setup guide")
         open_tab.assert_not_called()
+    assert "fire-tools-windows-x64-tools-0.8.0.zip" in app.log_box.get("1.0", "end")
     assert "setup.html#windows-tools" in app.log_box.get("1.0", "end")
     assert app.log_box.winfo_height() > 50
     assert [app.tabs.tab(tab, "text") for tab in app.tabs.tabs()] == [
@@ -407,7 +409,11 @@ def connection_layout(root):
         click(root, "Choose Windows tools folder...")
         choose_folder.assert_called_once()
     with patch("open_fire_toolkit.gui.webbrowser.open_new_tab") as open_tab:
-        click(root, "Windows tool downloads")
+        click(root, "Download Windows tools")
+        open_tab.assert_called_once_with("https://github.com/dev1niscool/fire-tools/releases/download/v0.8.0/"
+                                         "fire-tools-windows-x64-tools-0.8.0.zip")
+        open_tab.reset_mock()
+        click(root, "Windows setup guide")
         open_tab.assert_called_once_with("https://dev1niscool.github.io/fire-tools/setup.html#windows-tools")
     for index in (0, 1, 2, 3, 4):
         app.tabs.select(index)

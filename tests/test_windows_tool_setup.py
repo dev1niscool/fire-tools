@@ -50,15 +50,21 @@ class PortableToolTests(TestCase):
 
     def test_refuses_archive_path_or_link(self):
         for name, attrs in [('jre/../escape', 0), ('jre/C:/escape', 0), ('jre/evil\\name', 0),
-                            ('jre/NUL.txt', 0), ('jre/mylink', 0o120777 << 16)]:
+                            ('jre/NUL.txt', 0), ('jre/file\x00hidden', 0), ('jre/mylink', 0o120777 << 16)]:
             with self.subTest(name=name), TemporaryDirectory() as tmp:
                 root = Path(tmp)
                 archive = BytesIO()
+                # ZipInfo normalizes input on Windows. Inject the actual member
+                # name in both ZIP headers to exercise the reader on every host.
+                marker = 'x' * len(name)
                 with ZipFile(archive, 'w') as z:
-                    info = ZipInfo(name)
+                    info = ZipInfo(marker)
                     info.external_attr = attrs
                     z.writestr(info, 'hello')
-                with ZipFile(archive) as z, self.assertRaises(ValueError):
+                raw = archive.getvalue()
+                self.assertEqual(raw.count(marker.encode()), 2)
+                input_zip = BytesIO(raw.replace(marker.encode(), name.encode()))
+                with ZipFile(input_zip) as z, self.assertRaises(ValueError):
                     setup.extract_runtime(z, root, 'jre')
                 self.assertEqual(list(root.iterdir()), [])
 

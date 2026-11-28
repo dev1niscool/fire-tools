@@ -100,6 +100,8 @@ def reserved_windows_name(name):
 
 def extract_runtime(archive, target, root):
     for entry in archive.infolist():
+        if entry.orig_filename != entry.filename:
+            raise ValueError('Unexpected normalized member name in the Java archive.')
         parts = entry.filename.rstrip('/').split('/')
         if parts == [root] and entry.is_dir():
             continue
