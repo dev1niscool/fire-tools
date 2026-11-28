@@ -21,9 +21,15 @@
   <ol class="steps">
     <li><strong>Open Apps → Debloat Amazon apps.</strong> Choose Standard, Complete or <strong>Load From File...</strong> for the primary adult profile. A custom list can be a Toolbox <code>.debloat</code> file or a plain package list.</li>
     <li><strong>Choose the action.</strong> <strong>Automatic (follow list type)</strong> disables built-in presets and follows debloat or restore directives in custom files. <strong>Remove for owner (keep data)</strong> requests owner-only removal.</li>
-    <li><strong>Choose Review.</strong> Inspect the owner’s before/after states and skipped items. The preview filters out absent apps and protected packages.</li>
+    <li><strong>Choose Review.</strong> Inspect the owner’s before/after states and skipped items. The preview filters out absent apps and known protected packages. Fire OS can refuse additional packages when the preset runs.</li>
     <li><strong>Choose Confirm and run.</strong> In <strong>Apps → Package inventory</strong>, select <code>disabled</code> and choose <strong>Read</strong> to verify.</li>
   </ol>
+  <h3 id="protected-debloat">Standard Debloat stopped at Amazon Help</h3>
+  <p>On a Fire HD 10 running 8.3.3.8, Fire OS refused to disable Amazon Help (<code>com.amazon.csapp</code>). In Fire Tools 0.7.0, that stopped the preset. The apps listed under <strong>Completed</strong> stayed disabled for the primary adult profile. In the reported case these were Amazon Music, Kindle, Prime Video and Audible. <strong>Apps → Read app states</strong> shows their current state.</p>
+  <ul>
+    <li><strong>To finish the preset,</strong> open the <a href="setup.html#desktop">updated desktop release</a> under the same computer account, reconnect the same tablet, and review Standard Debloat again with the same action. It skips apps already disabled. When Fire OS explicitly protects an app and Fire Tools confirms it stayed enabled, the preset reports the skip and continues. The same interrupted preset keeps the earlier changes in its undo record.</li>
+    <li><strong>To restore the completed changes,</strong> choose <strong>Apps → Undo saved package changes → Review → Confirm and run</strong> before starting a different package batch.</li>
+  </ul>
   <h3>Load an annotated Debloat.txt</h3>
   <p>Save a local copy of the list. Keep one package ID per line, for example <code>com.amazon.kindle  # Kindle books</code>. In a plain text file, spaces or tabs can separate the ID from its comment. Put <code>#</code> at the start of a row to leave that app alone. In a Toolbox <code>.debloat</code> file or a list with a <code>ListType=</code> directive, a row containing <code>#</code> is skipped in full. <a href="https://github.com/mrhaydendp/Fire-Tools/blob/3a03e71b792878ec24d7118a6aeac0c7237a1431/Fire-Tools/Debloat.txt">View the reference Debloat.txt</a>.</p>
   <p>Choose <strong>Load From File...</strong>, select your copy and review the automatic action. Fire Tools matches exact IDs against the tablet’s owner inventory. The preview identifies protected services such as app verification, VoiceView and Device Setup. Confirming disables the listed eligible apps and keeps their data. To reverse this batch, choose <strong>Undo saved package changes</strong>.</p>

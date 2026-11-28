@@ -447,7 +447,11 @@ class Toolkit(PackageWorkflows, DeviceWorkflows, ExtraWorkflows):
         except (ToolkitError, AdbError, ApkError, OSError, ValueError, RuntimeError) as exc:
             suffix = ''
             if completed:
-                suffix = ' Completed: ' + '; '.join(completed) + '. Earlier changes were not rolled back.'
+                if all(message.startswith('Skipped ') for message in completed):
+                    suffix = ' ' + ' '.join(completed)
+                else:
+                    steps = '; '.join(message.rstrip('.') for message in completed)
+                    suffix = ' Completed: ' + steps + '. Earlier changes were not rolled back.'
             raise ToolkitError(str(exc) + suffix) from exc
         finally:
             if owns_file_lock:

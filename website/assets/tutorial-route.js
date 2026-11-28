@@ -128,9 +128,9 @@
       "Open a terminal in the extracted folder. On Windows PowerShell run .\\launch-windows.cmd. On Linux run sh launch.sh.",
       "Download and extract Google’s SDK Platform-Tools. In Fire Tools → Connection → ADB, browse to adb.exe (Windows) or adb (Linux)."],
     "The regular Fire Tools window is open and the ADB field points to the extracted executable.",
-    [link("Download the source ZIP", "https://github.com/dev1niscool/fire-tools/archive/refs/tags/v0.7.0.zip"),
-      link("Published checksum", "https://github.com/dev1niscool/fire-tools/releases/tag/v0.7.0"),
-      link("How to check the hash", "https://github.com/dev1niscool/fire-tools/blob/v0.7.0/docs/TESTING.md#release-archive"),
+    [link("Download the source ZIP", "https://github.com/dev1niscool/fire-tools/archive/refs/tags/v0.7.1.zip"),
+      link("Published checksum", "https://github.com/dev1niscool/fire-tools/releases/tag/v0.7.1"),
+      link("How to check the hash", "https://github.com/dev1niscool/fire-tools/blob/v0.7.1/docs/TESTING.md#release-archive"),
       link("Download Python", "https://www.python.org/downloads/"),
       link("Download Platform-Tools", "https://developer.android.com/tools/releases/platform-tools"),
       link("Launcher instructions", "setup.html#desktop")]);

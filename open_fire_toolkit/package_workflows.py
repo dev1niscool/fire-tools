@@ -24,7 +24,7 @@ from .workflows import WorkflowPlan
 _PACKAGE = re.compile(r'[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*')
 _CLASS = re.compile(r'\.?[A-Za-z_$][A-Za-z0-9_$]*(?:\.[A-Za-z_$][A-Za-z0-9_$]*)*')
 _FAILURE = re.compile(r'(?:^|\s)(?:Failure\b|Error(?:\s|:|$)|Permission deni(?:ed|al)|'
-                      r'SecurityException|Exception occurred|Unknown (?:command|option)|not allowed)', re.I)
+                      r'(?:java\.lang\.)?SecurityException|Exception occurred|Unknown (?:command|option)|not allowed)', re.I)
 _OWNER = ('--user', '0')
 _STATE_OPS = {'disable', 'enable', 'uninstall', 'restore', 'debloat', 'undo',
               'ads-disable', 'ads-restore', 'ota-disable', 'ota-enable'}
@@ -49,16 +49,26 @@ def _error(message):
     return ToolkitError(message)
 
 
-def _check_updater_refusal(args, output):
-    if len(args) != 5 or args[:4] != ('pm', 'disable-user', *_OWNER) or args[4] not in UPDATERS:
+class _ProtectedDisableRefusal(AdbError):
+    """The package manager explicitly refused this owner's disable request."""
+
+
+def _check_disable_refusal(args, output):
+    if len(args) != 5 or args[:4] != ('pm', 'disable-user', *_OWNER):
         return
     package = args[4]
     reason = f'java.lang.SecurityException: Cannot disable a protected package: {package}'
-    lines = output.removeprefix('ADB shell reported an error: ').splitlines()
-    if any(line.strip() == reason for line in lines):
+    report = output.removeprefix('ADB shell reported an error: ')
+    lines = [line.strip() for line in report.splitlines() if line.strip()]
+    if package in UPDATERS and reason in lines:
         raise _error(f'Fire OS protects {package} on this tablet and refused to disable it. '
                      'Automatic updates may still run. In System updates, choose Read updater states '
                      'to check both packages.')
+    if lines and lines[0] == "Exception occurred while executing 'disable-user':":
+        lines = lines[1:]
+    if not lines or lines[0] != reason or any(not line.startswith('at ') for line in lines[1:]):
+        return
+    raise _ProtectedDisableRefusal(f'Fire OS protects {package} on this tablet and refused to disable it.')
 
 
 def _package(name):
@@ -243,9 +253,9 @@ class PackageWorkflows:
         try:
             output = self.adb.shell(serial, args)
         except AdbError as exc:
-            _check_updater_refusal(args, str(exc))
+            _check_disable_refusal(args, str(exc))
             raise
-        _check_updater_refusal(args, output)
+        _check_disable_refusal(args, output)
         if _FAILURE.search(output):
             raise _error(f'Android rejected {args[0]} {args[1]}: {output[:500]}')
         return output.strip()
@@ -795,7 +805,18 @@ class PackageWorkflows:
             if target == 'uninstalled':
                 self._pkg_write(plan, completed, 'pm', 'uninstall', '-k', *_OWNER, p)
             else:
-                self._pkg_write(plan, completed, 'pm', 'disable-user' if target == 'disabled' else 'enable', *_OWNER, p)
+                try:
+                    self._pkg_write(plan, completed, 'pm', 'disable-user' if target == 'disabled' else 'enable', *_OWNER, p)
+                except _ProtectedDisableRefusal as exc:
+                    if plan.operation != 'debloat' or (before, target) != ('enabled', 'disabled'):
+                        raise
+                    self._pkg_device(plan)
+                    current = self._pkg_states(plan.serial, p).get(p)
+                    self._pkg_device(plan)
+                    if current != before:
+                        raise _error(f'Fire OS refused to disable {p}, but the original enabled state '
+                                     'could not be confirmed. Stopped the batch.') from exc
+                    return f'Skipped {package_display_name(p)}: protected by Fire OS and still enabled for user 0.'
             after = self._pkg_states(plan.serial).get(p, 'missing')
             # A third-party package with no other installations can disappear from -u too.
             if after != target and (target, after) != ('uninstalled', 'missing'):
@@ -833,17 +854,19 @@ class PackageWorkflows:
                     self._guard_optional_package(plan.serial, p)
             self._pkg_device(plan)
             pending = False
+            saved_states = recorded or previous
+            saved_source = source if recorded else previous_source
 
             def prepare_write():
                 nonlocal pending
                 if not undo and p not in recorded:
-                    self._pkg_save_undo(plan.device, data, recorded or previous, pending={p: before},
-                                        source=source if recorded else previous_source,
+                    self._pkg_save_undo(plan.device, data, saved_states, pending={p: before},
+                                        source=saved_source,
                                         pending_source=source, extend_pending=bool(recorded))
                     pending = True
 
             try:
-                self._pkg_move(plan, p, before, target, completed, prepare_write)
+                skip_message = self._pkg_move(plan, p, before, target, completed, prepare_write)
             except (ToolkitError, AdbError, OSError, RuntimeError) as exc:
                 if pending:
                     try:
@@ -852,6 +875,11 @@ class PackageWorkflows:
                         raise _error(f'{exc} The change is unverified. Saved and pending undo records were retained.') from exc
                     self._pkg_save_undo(plan.device, data, recovered.get('states', {}), source=recovered.get('restore_source'))
                 raise
+            if skip_message:
+                if pending:
+                    self._pkg_save_undo(plan.device, data, saved_states, source=saved_source)
+                completed.append(skip_message)
+                continue
             if pending:
                 recorded[p] = before
                 self._pkg_save_undo(plan.device, data, recorded, source=source)

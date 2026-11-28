@@ -465,6 +465,123 @@ Disabled system packages:
         self.execute(self.plan('undo'))
         self.assertEqual(self.adb.disabled, {A, B})
 
+    def test_standard_debloat_resumes_8338_refusal_and_undo_restores_both_runs(self):
+        blocked = 'com.amazon.csapp'
+        first_four = {'com.amazon.mp3', A, 'com.amazon.avod', 'com.audible.application.kindle'}
+        self.adb.device = replace(self.adb.device, model='KFTUWI', fire_os='8.3.3.8')
+        self.adb.present.update(first_four | {blocked})
+        self.adb.known.update(self.adb.present)
+        # Leave exactly the user’s interrupted 0.7.0 journal, including the list source.
+        self.adb.denied = blocked
+        with self.assertRaisesRegex(ToolkitError, 'Permission Denial'):
+            self.execute(self.plan('debloat', profile='standard'))
+        self.assertEqual(self.adb.disabled, first_four)
+        self.adb.denied = ''
+        self.adb.writes.clear()
+        shell = self.adb.shell
+        trace = ("Exception occurred while executing 'disable-user':\n"
+                 "java.lang.SecurityException: Cannot disable a protected package: com.amazon.csapp\n"
+                 "\tat com.android.server.pm.PackageManagerService.setEnabledSetting(PackageManagerService.java:21411)")
+
+        def deny(serial, args):
+            if args == ('pm', 'disable-user', '--user', '0', blocked):
+                self.adb.writes.append(args)
+                raise AdbError(trace)
+            return shell(serial, args)
+
+        with patch.object(self.adb, 'shell', deny):
+            messages = self.execute(self.plan('debloat', profile='standard'))
+        self.assertEqual([cmd[-1] for cmd in self.adb.writes], [blocked, B])
+        self.assertTrue(any('Skipped' in msg and blocked in msg and 'protected' in msg for msg in messages), messages)
+        self.assertFalse(any('SecurityException' in msg for msg in messages))
+        self.assertEqual(self.adb.disabled, first_four | {B})
+        undo = self.plan('undo')
+        self.assertEqual(set(undo.packages), first_four | {B})
+        self.execute(undo)
+        self.assertEqual(self.adb.disabled, set())
+
+    def test_all_protected_debloat_keeps_previous_unrelated_undo(self):
+        self.execute(self.plan('disable', (A,)))
+        shell = self.adb.shell
+
+        def deny(serial, args):
+            if args == ('pm', 'disable-user', '--user', '0', B):
+                return f'java.lang.SecurityException: Cannot disable a protected package: {B}'
+            return shell(serial, args)
+
+        with patch.object(self.adb, 'shell', deny):
+            messages = self.execute(self.plan('debloat', profile='complete'))
+        self.assertTrue(any('Skipped' in msg and B in msg for msg in messages), messages)
+        self.assertEqual(self.adb.disabled, {A})
+        self.assertEqual(self.plan('undo').packages, (A,))
+
+    def test_qualified_security_error_with_mixed_output_stops_even_if_state_changed(self):
+        shell = self.adb.shell
+        def contradictory(serial, args):
+            if args == ('pm', 'disable-user', '--user', '0', A):
+                shell(serial, args)
+                return (f'java.lang.SecurityException: Cannot disable a protected package: {A}\n'
+                        'Additional diagnostic detail')
+            return shell(serial, args)
+
+        with patch.object(self.adb, 'shell', contradictory), self.assertRaises(ToolkitError):
+            self.execute(self.plan('debloat', profile='standard'))
+        self.assertEqual(self.adb.disabled, {A})
+        self.assertEqual(self.plan('undo').packages, (A,))
+
+    def test_later_error_after_only_a_skip_does_not_report_earlier_changes(self):
+        self.adb.denied = B
+        shell = self.adb.shell
+        def deny(serial, args):
+            if args == ('pm', 'disable-user', '--user', '0', A):
+                raise AdbError(f'ADB shell reported an error: java.lang.SecurityException: Cannot disable a protected package: {A}')
+            return shell(serial, args)
+
+        with patch.object(self.adb, 'shell', deny), self.assertRaises(ToolkitError) as failure:
+            self.execute(self.plan('debloat', profile='standard'))
+        self.assertIn('Permission Denial', str(failure.exception))
+        self.assertIn('Skipped', str(failure.exception))
+        self.assertNotIn('Earlier changes', str(failure.exception))
+        with self.assertRaisesRegex(ToolkitError, 'No package undo'):
+            self.plan('undo')
+
+    def test_debloat_keeps_pending_if_tablet_changes_while_checking_refusal(self):
+        shell = self.adb.shell
+        original = self.adb.device
+        def swap(serial, args):
+            if args == ('pm', 'disable-user', '--user', '0', A):
+                self.adb.device = replace(original, model='Other tablet')
+                raise AdbError(f'java.lang.SecurityException: Cannot disable a protected package: {A}')
+            return shell(serial, args)
+
+        with patch.object(self.adb, 'shell', swap), self.assertRaisesRegex(ToolkitError, 'unverified'):
+            self.execute(self.plan('debloat', profile='standard'))
+        self.assertFalse(self.adb.disabled)
+        stored = json.loads((self.root / 'packages-state.json').read_text())['devices'][original.state_key]
+        self.assertEqual(stored['pending'], {A: 'enabled'})
+        self.adb.device = original
+        with self.assertRaisesRegex(ToolkitError, 'No package undo'):
+            self.plan('undo')
+
+    def test_debloat_refusal_must_match_package_and_unchanged_state(self):
+        shell = self.adb.shell
+        for explanation, reported, changed in [('different package', B, False),
+                                              ('readback changed', A, True)]:
+            def deny(serial, args):
+                if args == ('pm', 'disable-user', '--user', '0', A):
+                    if changed:
+                        self.adb.disabled.add(A)
+                    raise AdbError(f'java.lang.SecurityException: Cannot disable a protected package: {reported}')
+                return shell(serial, args)
+
+            with self.subTest(explanation=explanation), patch.object(self.adb, 'shell', deny):
+                with self.assertRaises(ToolkitError):
+                    self.execute(self.plan('debloat', profile='standard'))
+                self.assertNotIn(B, self.adb.disabled)
+                if changed:
+                    self.assertEqual(self.plan('undo').packages, (A,))
+                    self.execute(self.plan('undo'))
+
     def test_incomplete_debloat_retry_preserves_original_states(self):
         custom = self.root / 'apps.debloat'
         custom.write_text(A + '\n' + B + '\nListType=debloat')
@@ -1055,6 +1172,18 @@ Disabled system packages:
                     undo = self.plan('undo', scope='updaters')
                     self.assertEqual(undo.packages, (OTA,))
                 self.execute(undo)
+
+    def test_protected_updater_with_additional_diagnostics_still_gives_updater_guidance(self):
+        shell = self.adb.shell
+        def deny(serial, args):
+            if args == ('pm', 'disable-user', '--user', '0', OTA):
+                return (f'Package manager diagnostic\njava.lang.SecurityException: Cannot disable a protected package: {OTA}\n'
+                        'Additional diagnostic detail')
+            return shell(serial, args)
+
+        with patch.object(self.adb, 'shell', deny), self.assertRaisesRegex(ToolkitError, 'Read updater states'):
+            self.execute(self.plan('ota-disable', (OTA,)))
+        self.assertFalse(self.adb.writes)
 
     def test_updater_refusal_keeps_other_errors_distinct(self):
         for reason in ('SecurityException: Permission Denial for user 0',

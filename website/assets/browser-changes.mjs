@@ -147,11 +147,21 @@ function saveJournal(storage, key, expected, records) {
 
 async function checked(session, args) {
   const value = await session.shell(args);
-  if (typeof value !== "string" || value.length > 1024 * 1024 ||
-      /^(?:Error(?:\s|:)|Failure(?:\s|:)|Security exception|Permission denial|Exception occurred|java\.lang\.SecurityException)/im.test(value)) {
-    throw Error("Android rejected the request or returned an unreadable response. Review the tablet’s state.");
+  if (typeof value !== "string" || value.length > 1024 * 1024) throw Error("Unreadable Android response.");
+  if (/^(?:Error(?:\s|:)|Failure(?:\s|:)|Security exception|Permission denial|Exception occurred|java\.lang\.SecurityException)/im.test(value)) {
+    throw Error("Android rejected the request or returned an unreadable response. Review the tablet’s state.", {cause: value});
   }
   return value.replace(/\r\n/g, "\n");
+}
+
+function protectedDisableRefusal(error, name) {
+  const diagnostic = error?.cause ?? error?.message;
+  if (typeof diagnostic !== "string") return false;
+  const lines = diagnostic.replace(/^Tablet command exited with -?\d+\. /, "")
+    .split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  if (lines[0] === "Exception occurred while executing 'disable-user':") lines.shift();
+  return lines.shift() === "java.lang.SecurityException: Cannot disable a protected package: " + name &&
+    lines.every(line => line.startsWith("at "));
 }
 
 async function listPackages(session, args) {
@@ -337,6 +347,7 @@ export async function previewChange(session, device, id, storageOverride) {
   };
   const apply = async (report = () => {}) => {
     const records = new Map(journal.records);
+    const skipped = [];
     let expected = journal.raw;
     const reviewed = new Map(rows.filter(row => !row.skip && row.before !== undefined)
       .map(row => [row.key, row.before]));
@@ -371,7 +382,23 @@ export async function previewChange(session, device, id, storageOverride) {
       }
       assertJournal(storage, key, expected);
       report("Requesting change to " + row.label + ". Its previous value is saved.");
-      await writeValue(session, isPackage, row.key, row.to);
+      try {
+        await writeValue(session, isPackage, row.key, row.to);
+      } catch (error) {
+        if (group !== "debloat" || isUndo || !protectedDisableRefusal(error, row.key)) throw error;
+        await session.assertIdentity();
+        if (await readOne(row.key) !== row.before) {
+          throw Error("Could not verify the previous state of " + row.key + ". Reconnect and review the saved undo.");
+        }
+        await session.assertIdentity();
+        if (!journal.records.has(row.key)) {
+          records.delete(row.key);
+          expected = saveJournal(storage, key, expected, records);
+        }
+        skipped.push(row.key);
+        report("Skipped " + row.label + " (" + row.key + "). Fire OS protects this app.");
+        continue;
+      }
       if (await readOne(row.key) !== row.to) {
         throw Error("Could not verify " + row.label + " on the tablet. Reconnect and review the saved undo.");
       }
@@ -386,6 +413,9 @@ export async function previewChange(session, device, id, storageOverride) {
       // values are verified without rewriting them on a subsequent attempt.
       for (const row of changes) records.delete(row.key);
       saveJournal(storage, key, expected, records);
+    }
+    if (skipped.length) {
+      return "Verified changes: " + (changes.length - skipped.length) + ". Skipped protected apps: " + skipped.join(", ") + ".";
     }
     return isUndo ? "Reviewed values restored and verified." : "Reviewed changes verified. Undo is saved in this browser.";
   };

@@ -23,11 +23,17 @@ Run `python3 -m open_fire_toolkit gui --demo` in a desktop session with Tk. On L
 
 ## Release archive
 
-The GitHub release page provides the checksum for GitHub’s tagged source ZIP. If you build the separate source-only distribution using `scripts/package_release.py`, compare that ZIP with the accompanying checksum before extraction. On Linux use `sha256sum -c fire-tools-0.7.0.zip.sha256` from the directory with the ZIP and its companion checksum file. On Windows use `Get-FileHash .\fire-tools-0.7.0.zip -Algorithm SHA256` in PowerShell and compare the result with the digest in `fire-tools-0.7.0.zip.sha256`. After extraction, the internal `SHA256SUMS` lists every shipped source/document file; run `sha256sum -c SHA256SUMS` inside that extracted project folder. Inspect the ZIP's contents and run the offline demo from the extracted folder.
+The GitHub release page provides the checksum for GitHub’s tagged source ZIP. If you build the separate source-only distribution using `scripts/package_release.py`, compare that ZIP with the accompanying checksum before extraction. On Linux use `sha256sum -c fire-tools-0.7.1.zip.sha256` from the directory with the ZIP and its companion checksum file. On Windows use `Get-FileHash .\fire-tools-0.7.1.zip -Algorithm SHA256` in PowerShell and compare the result with the digest in `fire-tools-0.7.1.zip.sha256`. After extraction, the internal `SHA256SUMS` lists every shipped source/document file; run `sha256sum -c SHA256SUMS` inside that extracted project folder. Inspect the ZIP's contents and run the offline demo from the extracted folder.
 
-On macOS, run `shasum -a 256 fire-tools-0.7.0.zip` to display the download hash. On macOS and Linux, use an archive utility that preserves executable permissions, such as `unzip`, when running launcher tests. Start Fire Tools with `sh launch.sh` if the archive utility did not preserve permissions.
+On macOS, run `shasum -a 256 fire-tools-0.7.1.zip` to display the download hash. On macOS and Linux, use an archive utility that preserves executable permissions, such as `unzip`, when running launcher tests. Start Fire Tools with `sh launch.sh` if the archive utility did not preserve permissions.
 
 The checksum verifies that the ZIP matches the checksum you obtained. Obtain both files from a source you trust.
+
+## Protected Amazon Help on Fire OS 8.3.3.8
+
+On a simulated 2023 Fire HD 10, we replayed the reported package-manager refusal for Amazon Help (`com.amazon.csapp`). The 0.7.0 desktop stopped after disabling Amazon Music, Kindle, Prime Video and Audible. Version 0.7.1 resumed the same Standard preset using that saved undo file, confirmed Help was still enabled, and disabled two later eligible apps. A second retry kept the undo file intact. Undo restored all six changed apps and left an app that was already disabled alone. [Recovery steps](https://dev1niscool.github.io/fire-tools/apps.html#protected-debloat)
+
+In Chromium, a simulated USB device returned the same refusal both as an error on stderr and as text on stdout. The browser skipped Help in both cases, continued to Amazon Photos, and restored the five changed packages to their original owner modes. Both tests exercised the real application against simulated tablet responses.
 
 ## F-Droid client verification
 

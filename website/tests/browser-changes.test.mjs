@@ -81,6 +81,73 @@ test("partial batch failure retains originals and restores only attempted change
   assert.deepEqual(s.writes.map(a=>a[1]),["disable-user","disable-user","default-state"]);
 });
 
+const helpPackage = "com.amazon.csapp";
+const protectedTrace = name => "Exception occurred while executing 'disable-user':\r\n" +
+  "java.lang.SecurityException: Cannot disable a protected package: " + name + "\r\n" +
+  "\tat com.android.server.pm.PackageManagerService.setEnabledSetting(PackageManagerService.java:21411)";
+
+function protectedSession(respond) {
+  const packages = Object.fromEntries(["com.amazon.mp3", helpPackage, "com.amazon.weather"]
+    .map(name => [name, {mode: 0, disabled: false, system: true}]));
+  const s = adb(packages), real = s.shell.bind(s);
+  s.shell = args => {
+    if (args[1] === "disable-user" && args[4] === helpPackage) {
+      s.writes.push(args);
+      return respond(s);
+    }
+    return real(args);
+  };
+  return s;
+}
+
+test("debloat verifies an unchanged protected app and continues the preset with accurate undo", async () => {
+  for (const profile of ["standard", "complete"]) {
+    const {preview, storage} = fixture();
+    const s = protectedSession(() => {
+      if (profile === "complete") return protectedTrace(helpPackage);
+      throw Error("Tablet command exited with 255. " + protectedTrace(helpPackage));
+    });
+    const summary = await (await preview(s, "debloat-" + profile)).apply(noop);
+    assert.match(summary, /skipped.*com\.amazon\.csapp/i);
+    assert.deepEqual([...s.pkgs.values()].map(pkg => pkg.mode), [3, 0, 3]);
+    assert.deepEqual(JSON.parse([...storage.values.values()][0]).rows,
+      [["com.amazon.mp3", "enabled:0"], ["com.amazon.weather", "enabled:0"]]);
+    await (await preview(s, "debloat-undo")).apply(noop);
+    assert.equal(storage.values.size, 0);
+    assert.deepEqual([...s.pkgs.values()].map(pkg => pkg.mode), [0, 0, 0]);
+  }
+});
+
+test("a protected refusal with a mismatched package, changed owner state or lost identity retains recovery and stops", async () => {
+  for (const response of [
+    () => protectedTrace(helpPackage + ".other"),
+    s => {
+      s.assertIdentity = async () => { throw Error("Device disconnected"); };
+      return protectedTrace(helpPackage);
+    },
+    s => {
+      s.pkgs.get(helpPackage).mode = 1;
+      return protectedTrace(helpPackage);
+    },
+  ]) {
+    const {preview, storage} = fixture(), s = protectedSession(response);
+    await assert.rejects((await preview(s, "debloat-standard")).apply(noop));
+    assert.deepEqual(s.writes.map(args => args[4]), ["com.amazon.mp3", helpPackage]);
+    assert.deepEqual(JSON.parse([...storage.values.values()][0]).rows,
+      [["com.amazon.mp3", "enabled:0"], [helpPackage, "enabled:0"]]);
+  }
+});
+
+test("a later protected refusal preserves a recovery entry from an earlier debloat", async () => {
+  const {preview, storage} = fixture(), s = protectedSession(() => protectedTrace(helpPackage));
+  const key = "fire-tools.browser.undo.v1.debloat." + device.identityKey;
+  storage.setItem(key, JSON.stringify({version: 1, key, rows: [[helpPackage, "enabled:1"]]}));
+  await (await preview(s, "debloat-standard")).apply(noop);
+  await (await preview(s, "debloat-undo")).apply(noop);
+  assert.equal(s.pkgs.get(helpPackage).mode, 1);
+  assert.equal(storage.getItem(key), null);
+});
+
 test("ads changes require writable recovery, preserve absent and reject stale previews", async () => {
   const {preview,storage}=fixture(), s=adb();
   const plan=await preview(s,"ads-disable");
