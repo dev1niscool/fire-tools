@@ -49,6 +49,18 @@ def _error(message):
     return ToolkitError(message)
 
 
+def _check_updater_refusal(args, output):
+    if len(args) != 5 or args[:4] != ('pm', 'disable-user', *_OWNER) or args[4] not in UPDATERS:
+        return
+    package = args[4]
+    reason = f'java.lang.SecurityException: Cannot disable a protected package: {package}'
+    lines = output.removeprefix('ADB shell reported an error: ').splitlines()
+    if any(line.strip() == reason for line in lines):
+        raise _error(f'Fire OS protects {package} on this tablet and refused to disable it. '
+                     'Automatic updates may still run. In System updates, choose Read updater states '
+                     'to check both packages.')
+
+
 def _package(name):
     if not isinstance(name, str) or len(name) > 255 or not _PACKAGE.fullmatch(name):
         raise _error('Invalid Android package identifier.')
@@ -228,7 +240,12 @@ class PackageWorkflows:
         return effective + ':' + self._pkg_owner_mode(serial, package)
 
     def _pkg_shell(self, serial, *args):
-        output = self.adb.shell(serial, args)
+        try:
+            output = self.adb.shell(serial, args)
+        except AdbError as exc:
+            _check_updater_refusal(args, str(exc))
+            raise
+        _check_updater_refusal(args, output)
         if _FAILURE.search(output):
             raise _error(f'Android rejected {args[0]} {args[1]}: {output[:500]}')
         return output.strip()

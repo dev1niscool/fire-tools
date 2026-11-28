@@ -11,9 +11,15 @@
     <li>Turn off Wi-Fi on the tablet. Finish any planned local firmware update and check the installed version first. On the primary adult profile, <a href="setup.html#usb">connect by USB and select your tablet</a>.</li>
     <li>In desktop Fire Tools, open <strong>System updates → Read updater states</strong>. Look for <code>com.amazon.device.software.ota</code> and <code>com.amazon.device.software.ota.override</code>. Select each row marked <strong>enabled</strong> and <strong>system</strong>. Ctrl-click to select both. Leave already-disabled rows alone.</li>
     <li>Choose <strong>Review disable...</strong>, check the tablet and package names, then choose <strong>Confirm and run</strong>.</li>
-    <li>Choose <strong>Read updater states</strong> again. Each selected row should say <strong>disabled</strong>. If Fire OS refuses a change or a row stays enabled, that updater can still run. If neither package is an installed system package, Fire Tools cannot use this method.</li>
+    <li>Choose <strong>Read updater states</strong> again. Each selected row should say <strong>disabled</strong>. An enabled updater can still run. If neither package is an installed system package, Fire Tools cannot use this method.</li>
   </ol>
   <p>Even when both rows say disabled, an already-downloaded update or another update route may still run. If keeping this version is essential, keep the tablet offline.</p>
+</section>
+
+<section id="protected-updater">
+  <h2>If Fire OS says an updater is protected</h2>
+  <p><code>Cannot disable a protected package</code> means Fire OS refused the change for the package named in the message. For example, <code>com.amazon.device.software.ota</code> is the main updater. Retrying in the desktop or browser tool uses the same Android permissions.</p>
+  <p>Dismiss the message and choose <strong>System updates → Read updater states</strong>. In Browser tools, choose <strong>Check updater packages</strong>. Check both rows because the other updater may already have changed. If either is enabled, assume automatic updates can still run. Keep Wi-Fi off to prevent fresh downloads. A previously downloaded update may still install.</p>
 </section>
 
 <section id="restore">

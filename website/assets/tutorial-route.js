@@ -128,9 +128,9 @@
       "Open a terminal in the extracted folder. On Windows PowerShell run .\\launch-windows.cmd. On Linux run sh launch.sh.",
       "Download and extract Google’s SDK Platform-Tools. In Fire Tools → Connection → ADB, browse to adb.exe (Windows) or adb (Linux)."],
     "The regular Fire Tools window is open and the ADB field points to the extracted executable.",
-    [link("Download the source ZIP", "https://github.com/dev1niscool/fire-tools/archive/refs/tags/v0.6.1.zip"),
-      link("Published checksum", "https://github.com/dev1niscool/fire-tools/releases/tag/v0.6.1"),
-      link("How to check the hash", "https://github.com/dev1niscool/fire-tools/blob/v0.6.1/docs/TESTING.md#release-archive"),
+    [link("Download the source ZIP", "https://github.com/dev1niscool/fire-tools/archive/refs/tags/v0.6.2.zip"),
+      link("Published checksum", "https://github.com/dev1niscool/fire-tools/releases/tag/v0.6.2"),
+      link("How to check the hash", "https://github.com/dev1niscool/fire-tools/blob/v0.6.2/docs/TESTING.md#release-archive"),
       link("Download Python", "https://www.python.org/downloads/"),
       link("Download Platform-Tools", "https://developer.android.com/tools/releases/platform-tools"),
       link("Launcher instructions", "setup.html#desktop")]);
@@ -234,13 +234,13 @@
   }
 
   function updates(model, restricted) {
-    const links = [link("Updater limits and instructions", "updates.html#disable"), link("Allow updates again", "updates.html#restore")];
+    const links = [link("Updater limits and instructions", "updates.html#disable"), link("Protected updater message", "updates.html#protected-updater"), link("Allow updates again", "updates.html#restore")];
     if (model.id === "hd10-2023") links.push(link("Fire OS 8.3.3.7 local update guide", "hd10-8337.html"));
     return section("updates", "Disable automatic firmware updates (OTA)",
       restricted + "Keep the tablet’s Wi-Fi off while checking the updaters over USB. Disabling them can delay security fixes.",
       ["In Fire Tools, open System updates → Read updater states. Select each row marked enabled and system (Ctrl-click to select both). Leave already-disabled rows alone.",
         "Choose Review disable..., check the tablet and packages, then choose Confirm and run.",
-        "Choose Read updater states again. Check that each selected row says disabled. If a row stays enabled, that updater can still run.",
+        "If Fire OS reports a protected package, dismiss the message. Choose Read updater states again and check both rows. An enabled updater can still run.",
         "To restore the last updater batch, choose Review last package undo... Or select disabled rows and choose Review enable... Confirm and read their states again."],
       "Even with both updaters disabled, a queued update or another update route may still run. Stay offline if keeping this firmware is essential.",
       links);

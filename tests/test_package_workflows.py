@@ -11,7 +11,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from open_fire_toolkit.adb import DeviceInfo
+from open_fire_toolkit.adb import AdbError, DeviceInfo
 from open_fire_toolkit.apk import ApkInfo
 from open_fire_toolkit.service import Toolkit, ToolkitError, ToolConfig
 
@@ -1013,6 +1013,64 @@ Disabled system packages:
         self.execute(self.plan('undo'))
         self.assertEqual(self.adb.disabled, set())
         self.assertEqual(self.adb.modes, {OTA: '0', override: '0'})
+
+    def test_protected_updater_refusal_identifies_package_and_preserves_undo(self):
+        override = OTA + '.override'
+        self.adb.known.add(override)
+        self.adb.present.add(override)
+        self.adb.system.add(override)
+        shell = self.adb.shell
+        self.execute(self.plan('disable', (A,)))
+        for blocked, use_stderr in [(OTA, True), (override, False)]:
+            with self.subTest(blocked=blocked, use_stderr=use_stderr):
+                attempts = []
+
+                def deny(serial, args):
+                    if args[:2] == ('pm', 'disable-user'):
+                        attempts.append(args[-1])
+                        if args[-1] == blocked:
+                            trace = ("Exception occurred while executing 'disable-user':\n"
+                                     f"java.lang.SecurityException: Cannot disable a protected package: {blocked}\n"
+                                     "\tat com.android.server.pm.PackageManagerService.setEnabledSetting")
+                            if use_stderr:
+                                raise AdbError(trace)
+                            return trace
+                    return shell(serial, args)
+
+                with patch.object(self.adb, 'shell', deny), self.assertRaises(ToolkitError) as failure:
+                    self.execute(self.plan('ota-disable', (OTA, override)))
+                message = str(failure.exception)
+                self.assertIn(f'Fire OS protects {blocked}', message)
+                self.assertIn('Read updater states', message)
+                self.assertNotIn('SecurityException', message)
+                self.assertNotIn('PackageManagerService', message)
+                if blocked == OTA:
+                    self.assertEqual(attempts, [OTA])
+                    self.assertNotIn('Completed:', message)
+                    undo = self.plan('undo')
+                    self.assertEqual(undo.packages, (A,))
+                else:
+                    self.assertEqual(attempts, [OTA, override])
+                    self.assertIn('Completed: ' + OTA + ': verified disabled', message)
+                    undo = self.plan('undo', scope='updaters')
+                    self.assertEqual(undo.packages, (OTA,))
+                self.execute(undo)
+
+    def test_updater_refusal_keeps_other_errors_distinct(self):
+        for reason in ('SecurityException: Permission Denial for user 0',
+                       'SecurityException: Cannot disable a protected package: ' + OTA + '.override'):
+            error = 'java.lang.' + reason
+            shell = self.adb.shell
+
+            def deny(serial, args):
+                if args[:2] == ('pm', 'disable-user'):
+                    raise AdbError(error)
+                return shell(serial, args)
+
+            with self.subTest(reason=reason), patch.object(self.adb, 'shell', deny):
+                with self.assertRaises(ToolkitError) as failure:
+                    self.execute(self.plan('ota-disable', (OTA,)))
+                self.assertEqual(str(failure.exception), error)
 
     def test_updater_undo_restores_each_exact_mode_even_for_a_disabled_default(self):
         for mode, disabled in [('0', False), ('0', True), ('1', False), ('2', True), ('3', True), ('4', True)]:
