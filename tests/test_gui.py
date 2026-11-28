@@ -2,6 +2,7 @@
 
 import importlib
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
 import threading
 import time
@@ -114,6 +115,42 @@ class BundledSelectionTests(unittest.TestCase):
         app._choose_apks()
         self.assertEqual(app.apk_paths, [Path('adapter.apk')])
         self.assertFalse(app.bundle_hashes)
+
+
+class WindowsToolFolderTests(unittest.TestCase):
+    def test_cancel_or_incomplete_folder_preserves_paths_then_loads_prepared_folder(self):
+        from open_fire_toolkit.gui import App
+
+        app = App.__new__(App)
+        app.root, app.files, app._show_error = Mock(), Mock(), Mock()
+        app.paths = [Mock() for _ in range(4)]
+        app.files.askdirectory.return_value = ""
+        app._browse_windows_tools()
+        app._show_error.assert_not_called()
+        with TemporaryDirectory() as tmp:
+            folder = Path(tmp) / "Fire Tools"
+            tools = ("platform-tools/adb.exe", "build-tools/aapt.exe",
+                     "build-tools/lib/apksigner.jar", "runtime/bin/java.exe")
+            for relative in tools:
+                path = folder / relative
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.touch()
+            app.files.askdirectory.return_value = str(folder)
+            app._browse_windows_tools()
+            app._show_error.assert_called_once()
+            self.assertIn("Windows tool downloads", str(app._show_error.call_args))
+            for variable in app.paths:
+                variable.set.assert_not_called()
+            for relative in ("platform-tools/AdbWinApi.dll", "platform-tools/AdbWinUsbApi.dll",
+                             "runtime/bin/jli.dll", "runtime/bin/server/jvm.dll", "runtime/lib/modules"):
+                path = folder / relative
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.touch()
+            app._show_error.reset_mock()
+            app._browse_windows_tools()
+            app._show_error.assert_not_called()
+            for variable, relative in zip(app.paths, tools, strict=True):
+                variable.set.assert_called_once_with(str((folder / relative).resolve()))
 
 
 if __name__ == "__main__":

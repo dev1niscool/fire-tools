@@ -12,7 +12,7 @@ import zipfile
 INVENTORY = 'release-files.txt'
 TEXT_SUFFIXES = {'.py', '.java', '.xml', '.md', '.txt', '.toml', '.json'}
 UNIX_LAUNCHERS = {'launch.sh', 'launch-linux.sh'}
-OTHER_SOURCE_FILES = {'LICENSE', '.gitignore', 'launch-windows.cmd'} | UNIX_LAUNCHERS
+OTHER_SOURCE_FILES = {'LICENSE', '.gitignore', 'launch-windows.cmd', 'companion/windows-tools/prepare-windows-tools.cmd'} | UNIX_LAUNCHERS
 DEMO_IMAGE = 'docs/images/demo.png'
 
 
@@ -100,7 +100,7 @@ def main():
     parser.add_argument('--output', type=Path)
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
-    path = build_release(root, args.output or root / 'dist' / 'fire-tools-0.7.1.zip')
+    path = build_release(root, args.output or root / 'dist' / 'fire-tools-0.8.0.zip')
     print(path)
     print(path.with_suffix(path.suffix + '.sha256').read_text(), end='')
 

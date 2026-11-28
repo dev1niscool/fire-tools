@@ -9,6 +9,14 @@ companion/src/org/firetools/adshelper/AdsState.java
 companion/src/org/firetools/adshelper/BootReceiver.java
 companion/src/org/firetools/adshelper/HelperSettings.java
 companion/src/org/firetools/adshelper/MainActivity.java
+companion/windows-tools/README.txt
+companion/windows-tools/licenses/aapt-NOTICE.txt
+companion/windows-tools/licenses/apksig-LICENSE.txt
+companion/windows-tools/licenses/conscrypt/LICENSE.txt
+companion/windows-tools/licenses/conscrypt/NOTICE.txt
+companion/windows-tools/licenses/conscrypt/licenses/LICENSE.harmony.txt
+companion/windows-tools/licenses/conscrypt/licenses/LICENSE.netty.txt
+companion/windows-tools/prepare-windows-tools.cmd
 docs/APK-AUDIT.md
 docs/FEATURES.md
 docs/GOOGLE-APKS.md
@@ -18,6 +26,7 @@ docs/REA-AUDIT.md
 docs/REA-NOTES.md
 docs/TESTING.md
 docs/V46-INVENTORY.md
+docs/WINDOWS-TOOLS.md
 docs/images/demo.png
 docs/reviews/boundary-rereview.txt
 docs/reviews/boundary-review.txt
@@ -76,6 +85,8 @@ release-files.txt
 scripts/build_ads_helper.py
 scripts/package_personal.py
 scripts/package_release.py
+scripts/package_windows_tools.py
+scripts/prepare_windows_tools.py
 tests/gui_expanded_smoke.py
 tests/gui_smoke.py
 tests/test_adb.py
@@ -96,3 +107,5 @@ tests/test_gui.py
 tests/test_package_workflows.py
 tests/test_release.py
 tests/test_service.py
+tests/test_windows_tool_pack.py
+tests/test_windows_tool_setup.py

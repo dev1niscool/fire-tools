@@ -126,13 +126,14 @@
     ["Download the Fire Tools source ZIP from the project release. Compare its SHA-256 with the release notes and extract it.",
       "Install Python 3.11 or newer with Tcl/Tk. On Debian or Ubuntu, the Tk package is python3-tk.",
       "Open a terminal in the extracted folder. On Windows PowerShell run .\\launch-windows.cmd. On Linux run sh launch.sh.",
-      "Download and extract Google’s SDK Platform-Tools. In Fire Tools → Connection → ADB, browse to adb.exe (Windows) or adb (Linux)."],
+      "On Windows x64, follow Windows tools setup to prepare the tools folder and select it in Connection. On Linux, extract Google’s Platform-Tools and browse to platform-tools/adb in Connection."],
     "The regular Fire Tools window is open and the ADB field points to the extracted executable.",
-    [link("Download the source ZIP", "https://github.com/dev1niscool/fire-tools/archive/refs/tags/v0.7.1.zip"),
-      link("Published checksum", "https://github.com/dev1niscool/fire-tools/releases/tag/v0.7.1"),
-      link("How to check the hash", "https://github.com/dev1niscool/fire-tools/blob/v0.7.1/docs/TESTING.md#release-archive"),
+    [link("Download the source ZIP", "https://github.com/dev1niscool/fire-tools/archive/refs/tags/v0.8.0.zip"),
+      link("Published checksum", "https://github.com/dev1niscool/fire-tools/releases/tag/v0.8.0"),
+      link("How to check the hash", "https://github.com/dev1niscool/fire-tools/blob/v0.8.0/docs/TESTING.md#release-archive"),
       link("Download Python", "https://www.python.org/downloads/"),
-      link("Download Platform-Tools", "https://developer.android.com/tools/releases/platform-tools"),
+      link("Windows tools setup", "setup.html#windows-tools"),
+      link("Google Platform-Tools", "https://developer.android.com/tools/releases/platform-tools"),
       link("Launcher instructions", "setup.html#desktop")]);
 
   const usb = section("usb", "Allow your computer to connect",
@@ -155,11 +156,11 @@
 
   const apkTools = section("apk-tools", "Set up APK verification",
     "Fire Tools uses Google’s Android tools on your computer to check each app before installation.",
-    ["Install Android Studio if needed. In its SDK Manager → SDK Tools, install Android SDK Build-Tools. Locate its installed version folder.",
-      "In Fire Tools → Connection, set AAPT to aapt.exe or aapt in that folder. Set APK signer to lib/apksigner.jar in the same folder.",
-      "Set Java to the java.exe or java executable in a compatible JDK. Android Studio’s bundled runtime is an option."],
+    ["If you chose the prepared Windows tools folder, check that Connection shows all four paths. You can then continue to the next step of your guide.",
+      "For manual setup on Windows or Linux, use Google’s SDK Manager to get SDK Build-Tools. In Connection, set AAPT to aapt.exe or aapt and APK signer to lib/apksigner.jar in the same version folder.",
+      "For manual setup, set Java to bin/java.exe or bin/java in your Java 21 runtime."],
     "The ADB, AAPT, APK signer and Java fields all point to local files.",
-    [link("See tool paths", "setup.html#android-tools"), link("Download Android Studio", "https://developer.android.com/studio")]);
+    [link("Windows tools setup", "setup.html#windows-tools"), link("Manual tool paths", "setup.html#android-tools")]);
 
   function playFiles(model, api) {
     const reference = model.id === "hd10-2023" && api === 30;

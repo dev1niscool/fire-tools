@@ -49,3 +49,22 @@ jobs:
         run: python -m open_fire_toolkit --demo tool debloat --serial DEMO_FIRE_HD10 --param profile=standard
       - name: Build source-only archive
         run: python scripts/package_release.py
+      - name: Prepare and exercise the optional Windows x64 tools
+        if: runner.os == 'Windows' && matrix.python == '3.11'
+        shell: pwsh
+        run: |
+          $toolsRoot = Join-Path $env:RUNNER_TEMP 'Fire Tools Windows pack'
+          $upstream = Join-Path $env:RUNNER_TEMP 'build-tools_r36_windows.zip'
+          $pack = Join-Path $env:RUNNER_TEMP 'windows-tools.zip'
+          Invoke-WebRequest -Uri 'https://dl.google.com/android/repository/build-tools_r36_windows.zip' -OutFile $upstream
+          python scripts/package_windows_tools.py $upstream $pack
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Expand-Archive -LiteralPath $pack -DestinationPath $toolsRoot
+          & "$toolsRoot/prepare-windows-tools.cmd" --yes
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & "$toolsRoot/platform-tools/adb.exe" version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & "$toolsRoot/build-tools/aapt.exe" version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & "$toolsRoot/runtime/bin/java.exe" -jar "$toolsRoot/build-tools/lib/apksigner.jar" version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

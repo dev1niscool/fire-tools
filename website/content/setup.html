@@ -2,7 +2,7 @@
   <h2>Start Fire Tools on your computer</h2>
   <p>For instructions matched to your tablet and goals, <a href="tutorial.html">start guided setup</a>. To connect over USB in Chrome, open <a href="browser.html">experimental browser tools</a>.</p>
   <ol class="steps">
-    <li><strong>Download the 0.7.1 source ZIP.</strong> Extract it and open the folder containing the launchers. <a href="https://github.com/dev1niscool/fire-tools/archive/refs/tags/v0.7.1.zip">Download Fire Tools from GitHub</a> · <a href="https://github.com/dev1niscool/fire-tools/releases/tag/v0.7.1">Release notes and checksum</a>.</li>
+    <li><strong>Download the 0.8.0 source ZIP.</strong> Extract it and open the folder containing the launchers. <a href="https://github.com/dev1niscool/fire-tools/archive/refs/tags/v0.8.0.zip">Download Fire Tools from GitHub</a> · <a href="https://github.com/dev1niscool/fire-tools/releases/tag/v0.8.0">Release notes and checksum</a>.</li>
     <li><strong>Install Python 3.11+ with Tk.</strong> Select Tcl/Tk on Windows or install <code>python3-tk</code> on Debian/Ubuntu. <a href="https://www.python.org/downloads/">Python downloads</a>.</li>
     <li><strong>Run a launcher</strong> from the extracted folder. The offline demo works without a tablet.</li>
   </ol>
@@ -14,16 +14,23 @@
       <tr><th scope="row">macOS terminal</th><td>Offline tools only</td><td><code>sh launch.sh gui --demo</code></td></tr>
     </tbody>
   </table></div>
-  <p><a href="https://github.com/dev1niscool/fire-tools/blob/v0.7.1/docs/TESTING.md#release-archive">Check the download hash and verification results</a>.</p>
+  <p><a href="https://github.com/dev1niscool/fire-tools/blob/v0.8.0/docs/TESTING.md#release-archive">Check the download hash and verification results</a>.</p>
+</section>
+<section id="windows-tools">
+  <h2>Get the tools for Windows x64</h2>
+  <ol class="steps">
+    <li><strong>Download and extract the Windows tools ZIP.</strong> Keep this folder alongside Fire Tools. It contains Google’s AAPT and APK signer from Build-Tools 36.0.0. <a href="https://github.com/dev1niscool/fire-tools/releases/download/v0.8.0/fire-tools-windows-x64-tools-0.8.0.zip">Download the Windows x64 tools ZIP</a> · <a href="https://github.com/dev1niscool/fire-tools/blob/main/docs/WINDOWS-TOOLS.md">Sources, hashes and licenses</a>.</li>
+    <li><strong>Run <code>prepare-windows-tools.cmd</code> from the extracted folder.</strong> With Python 3.11+ installed and your computer online, the helper downloads ADB 37.0.3 and its two USB DLLs from Google, plus a portable Java 21 runtime from Eclipse Temurin. It verifies the downloads and keeps them in the tools folder.</li>
+    <li><strong>Open Fire Tools → Connection → Choose Windows tools folder.</strong> Select the folder containing <code>prepare-windows-tools.cmd</code>. Fire Tools fills in ADB, AAPT, APK signer and Java. The APK signer verifies the publisher’s existing signature before installation.</li>
+  </ol>
 </section>
 <section id="android-tools">
-  <h2>Select the Android tools</h2>
-  <p>Extract Google’s Platform-Tools. In <strong>Connection → ADB → Browse</strong>, select <code>platform-tools/adb.exe</code> (Windows) or <code>platform-tools/adb</code> (Linux). <a href="https://developer.android.com/tools/releases/platform-tools">Get SDK Platform-Tools</a>.</p>
-  <p>For APK installation, install Android SDK Build-Tools under <strong>Tools → SDK Manager → SDK Tools</strong> in Android Studio. Set three more fields in Fire Tools. <a href="https://developer.android.com/studio/intro/update#sdk-manager">Using SDK Manager</a>.</p>
+  <h2>Select individual tools on Linux or Windows</h2>
+  <p>Windows x64 users can also <a href="#windows-tools">choose the prepared tools folder</a>. For manual setup, use <strong>Connection → Browse</strong> beside each field. ADB alone supports USB tasks such as debloating. For APK verification, also select AAPT, APK signer and Java.</p>
   <ul>
-    <li><strong>AAPT</strong> — <code>aapt.exe</code> or <code>aapt</code> in your Build-Tools version folder.</li>
-    <li><strong>APK signer</strong> — <code>lib/apksigner.jar</code> in that folder.</li>
-    <li><strong>Java</strong> — <code>bin/java.exe</code> or <code>bin/java</code> from a JDK. Android Studio includes Java in <code>jbr/bin</code>. The project tested Build-Tools 36.0.0 with JDK 21.</li>
+    <li><strong>ADB</strong> — extract Google’s Platform-Tools and select <code>platform-tools/adb</code> on Linux or <code>platform-tools/adb.exe</code> on Windows. <a href="https://developer.android.com/tools/releases/platform-tools">Google Platform-Tools</a>.</li>
+    <li><strong>AAPT and APK signer</strong> — install SDK Build-Tools with Google’s SDK Manager. In the Build-Tools version folder, select <code>aapt</code> or <code>aapt.exe</code> for AAPT and <code>lib/apksigner.jar</code> for APK signer. <a href="https://developer.android.com/tools/sdkmanager">Google SDK Manager</a>.</li>
+    <li><strong>Java</strong> — select <code>bin/java</code> or <code>bin/java.exe</code> inside a Java 21 runtime. If you have Android Studio, its Java executable is under <code>jbr/bin</code>.</li>
   </ul>
 </section>
 <section id="usb">

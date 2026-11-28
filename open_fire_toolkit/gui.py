@@ -16,6 +16,7 @@ if TYPE_CHECKING:
     from .workflows import TransportPlan, WorkflowPlan
 
 
+WINDOWS_TOOLS = "https://dev1niscool.github.io/fire-tools/setup.html#windows-tools"
 PLATFORM_TOOLS = "https://developer.android.com/tools/releases/platform-tools"
 BUILD_TOOLS = "https://developer.android.com/tools/releases/build-tools"
 AMAZON_DEVICES = "https://www.amazon.com/mycd"
@@ -241,8 +242,15 @@ class App:
             )
             browse.configure(style="Compact.TButton")
             browse.grid(row=row, column=column + 2, pady=2)
+        windows = ttk.Frame(tab, style="Panel.TFrame")
+        windows.pack(fill="x", pady=(5, 0))
+        self._button(windows, "Windows tool downloads", lambda: self._open(WINDOWS_TOOLS)).pack(side="left")
+        self._button(
+            windows, "Choose Windows tools folder...", self._browse_windows_tools,
+            condition=lambda: not self.fixed_toolkit,
+        ).pack(side="left", padx=6)
         guides = ttk.Frame(tab, style="Panel.TFrame")
-        guides.pack(fill="x", pady=(5, 8))
+        guides.pack(fill="x", pady=(4, 8))
         self._button(guides, "Google Platform-Tools", lambda: self._open(PLATFORM_TOOLS)).pack(side="left")
         self._button(guides, "Google Build Tools", lambda: self._open(BUILD_TOOLS)).pack(side="left", padx=6)
         self._button(guides, "USB driver guide", lambda: self._open(USB_DRIVER_GUIDE)).pack(side="left")
@@ -603,6 +611,28 @@ class App:
         file = self.files.askopenfilename(parent=self.root, title=f"Choose {name}")
         if file:
             variable.set(file)
+
+    def _browse_windows_tools(self):
+        folder = self.files.askdirectory(parent=self.root, title="Choose the prepared Windows tools folder",
+                                         mustexist=True)
+        if not folder:
+            return
+        tools = ("platform-tools/adb.exe", "build-tools/aapt.exe", "build-tools/lib/apksigner.jar",
+                 "runtime/bin/java.exe")
+        runtime_files = ("platform-tools/AdbWinApi.dll", "platform-tools/AdbWinUsbApi.dll",
+                         "runtime/bin/jli.dll", "runtime/bin/server/jvm.dll", "runtime/lib/modules")
+        try:
+            directory = Path(folder).resolve(strict=True)
+            for relative in (*tools, *runtime_files):
+                path = (directory / relative).resolve()
+                if not path.is_relative_to(directory) or not path.is_file():
+                    raise ValueError(f"Could not find {relative} inside this folder. "
+                                     "Open Windows tool downloads and follow the steps for prepare-windows-tools.cmd.")
+        except (ValueError, OSError, RuntimeError) as error:
+            self._show_error("Choose Windows tools folder", error)
+            return
+        for variable, relative in zip(self.paths, tools, strict=True):
+            variable.set(str(directory / relative))
 
     def _clear_table(self, table):
         table.delete(*table.get_children())

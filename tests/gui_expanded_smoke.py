@@ -73,6 +73,11 @@ def smoke(root):
     root.update()
     assert root.winfo_viewable()
     assert root.title() == "Fire Tools · Demo"
+    assert button(root, "Choose Windows tools folder...").instate(["disabled"])
+    with patch("open_fire_toolkit.gui.webbrowser.open_new_tab") as open_tab:
+        click(root, "Windows tool downloads")
+        open_tab.assert_not_called()
+    assert "setup.html#windows-tools" in app.log_box.get("1.0", "end")
     assert app.log_box.winfo_height() > 50
     assert [app.tabs.tab(tab, "text") for tab in app.tabs.tabs()] == [
         "Connection", "Google Play", "Lock-screen ads", "Apps", "System updates", "Tools",
@@ -398,6 +403,12 @@ def connection_layout(root):
     assert app.device_table.winfo_viewable()
     assert app.device_table.winfo_height() >= 50
     button(root, "Scan devices")
+    with patch.object(app.files, "askdirectory", return_value="") as choose_folder:
+        click(root, "Choose Windows tools folder...")
+        choose_folder.assert_called_once()
+    with patch("open_fire_toolkit.gui.webbrowser.open_new_tab") as open_tab:
+        click(root, "Windows tool downloads")
+        open_tab.assert_called_once_with("https://dev1niscool.github.io/fire-tools/setup.html#windows-tools")
     for index in (0, 1, 2, 3, 4):
         app.tabs.select(index)
         root.update()
