@@ -214,6 +214,18 @@ class HandbookTests(unittest.TestCase):
         self.assertFalse(list(self.site.rglob("*.apk")))
         self.assertFalse((self.site / "browser-transport" / "node_modules").exists())
 
+    def test_local_apk_tab_is_in_both_experimental_menus_and_search(self):
+        target = "browser.html#install-apk"
+        for name, page in self.pages.items():
+            with self.subTest(page=name):
+                self.assertEqual(page.nav_links.count(target), 2)
+                html = (self.site / name).read_text(encoding="utf-8")
+                self.assertIn(f'class="search-hit" href="{target}"', html)
+                groups = re.findall(r'<div class="nav-group"><p>Experimental</p>(.*?)</div>', html)
+                self.assertEqual(len(groups), 2)
+                for group in groups:
+                    self.assertIn(f'href="{target}"', group)
+
     def test_published_audit_digests_match_runtime_scan_records_and_signers(self):
         published = {value for value in self.pages["apkmirror.html"].labels["code"]
                      if re.fullmatch(r"[0-9a-f]{64}", value)}

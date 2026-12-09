@@ -2,7 +2,7 @@
 
 The experimental browser page imports `../assets/adb-transport.js`, a local ES module built from this directory. It needs a browser with WebUSB, Web Crypto, Streams and `AbortSignal.any` (desktop Chrome 116+). Connect from HTTPS. Chrome asks which USB device to use, and Fire OS asks the owner to authorize USB debugging.
 
-The adapter creates an RSA key for each connection and discards its private bytes after the ADB handshake. Leave “Always allow” unchecked on the tablet. The browser shell requires the ADB shell v2 feature so each operation has a separate exit status and error stream. Installation streams the exact number of reviewed bytes to the package manager for owner user 0. Readback pulls the installed APK across the same ADB connection and calculates its SHA-256 in the browser.
+The adapter creates an RSA key for each connection and discards its private bytes after the ADB handshake. Leave “Always allow” unchecked on the tablet. The browser shell requires the ADB shell v2 feature so each operation has a separate exit status and error stream. Installation streams the exact number of reviewed bytes to the package manager for owner user 0. The standalone APK installer reports the package manager’s result. The audited Google installer also reads the installed APK over USB and checks its SHA-256.
 
 ## Build and test
 

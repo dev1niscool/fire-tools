@@ -48,7 +48,7 @@
 }
 .web-state[data-state="connected"]::before { background: #85ddbc; }
 .web-state[data-state="connecting"]::before { background: #f1c479; }
-.web-tools button, .web-tools select, #web-google-files, #web-path {
+.web-tools button, .web-tools select, .web-tools input {
   font: inherit;
   font-size: .93rem;
   min-height: 44px;
@@ -70,7 +70,7 @@
 }
 .web-tools button.web-primary:hover:not(:disabled) { background: #a4e2ff; }
 .web-tools button:disabled { cursor: not-allowed; opacity: .5; }
-.web-tools select, #web-google-files, #web-path {
+.web-tools select, .web-tools input {
   width: 100%;
   max-width: 100%;
   min-width: 0;
@@ -78,7 +78,7 @@
   border: 1px solid #526c85;
   padding: 6px 9px;
 }
-#web-google-files::file-selector-button {
+.web-tools input::file-selector-button {
   border: 0;
   border-radius: 4px;
   padding: 5px 10px;

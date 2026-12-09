@@ -35,6 +35,7 @@
       <h2 id="web-workspace-heading">Tablet tools</h2>
       <div class="web-tabs" role="tablist" aria-label="Browser tools">
         <button role="tab" type="button" id="web-tab-google" aria-controls="web-panel-google" aria-selected="true">Google Play</button>
+        <button role="tab" type="button" id="web-tab-apk" aria-controls="web-panel-apk" aria-selected="false" tabindex="-1">Install an APK</button>
         <button role="tab" type="button" id="web-tab-changes" aria-controls="web-panel-changes" aria-selected="false" tabindex="-1">Apps &amp; settings</button>
         <button role="tab" type="button" id="web-tab-device" aria-controls="web-panel-device" aria-selected="false" tabindex="-1">Device info</button>
       </div>
@@ -44,7 +45,7 @@
         <p>Save the <a href="google-play.html#choose-files" target="_blank" rel="noopener noreferrer">audited APK builds</a> on your computer. For a new installation, choose Google Services Framework, Google Play services and Play Store together. Add Account Manager for the four-file setup. The browser checks exact file hashes locally. <a href="apkmirror.html#check-files" target="_blank" rel="noopener noreferrer">About the scan records</a>.</p>
         <label class="web-label" for="web-google-files">Standalone APK files</label>
         <input id="web-google-files" type="file" accept=".apk" multiple aria-describedby="web-files-hint">
-        <small id="web-files-hint">You can check files before connecting. The audited HD 10 Play services build requires Android 11 (API 30) or later and ARM64. To <a href="apps.html#fdroid" target="_blank" rel="noopener noreferrer">install F-Droid</a>, use desktop Fire Tools.</small>
+        <small id="web-files-hint">You can check files before connecting. The audited HD 10 Play services build requires Android 11 (API 30) or later and ARM64. For F-Droid or another standalone app, choose <a href="#install-apk">Install an APK</a>.</small>
         <div class="web-buttons">
           <button type="button" id="web-inspect">Check selected files</button>
           <button type="button" class="web-primary" id="web-google-review">Review installation</button>
@@ -60,6 +61,17 @@
         <div id="web-apk-results" hidden>
           <h4>File checks</h4>
           <ul class="web-results" id="web-apk-list"></ul>
+        </div>
+      </div>
+
+      <div role="tabpanel" id="web-panel-apk" aria-labelledby="web-tab-apk" class="web-tab-panel" hidden>
+        <h3 id="install-apk">Install a local APK</h3>
+        <p>Connect your Fire tablet above, then choose one standalone Android app from your computer. For F-Droid, <a href="https://f-droid.org/F-Droid.apk" target="_blank" rel="noopener noreferrer">download the official APK</a>.</p>
+        <label class="web-label" for="web-local-apk">APK file</label>
+        <input id="web-local-apk" type="file" accept=".apk,application/vnd.android.package-archive" aria-describedby="web-local-hint">
+        <small id="web-local-hint">Choose a single .apk up to 256 MiB. The file goes directly from this browser to your tablet over USB when you confirm.</small>
+        <div class="web-buttons">
+          <button type="button" class="web-primary" id="web-local-review">Review APK installation</button>
         </div>
       </div>
 
@@ -119,5 +131,5 @@
       </details>
     </section>
   </div>
-  <p class="web-desktop">For other APK builds, full shared-folder backups and the complete tool catalog, use <a href="setup.html" target="_blank" rel="noopener noreferrer">desktop Fire Tools</a>. <a href="tutorial.html" target="_blank" rel="noopener noreferrer">Open guided setup</a>.</p>
+  <p class="web-desktop">For APK signer checks, full shared-folder backups and the complete tool catalog, use <a href="setup.html" target="_blank" rel="noopener noreferrer">desktop Fire Tools</a>. <a href="tutorial.html" target="_blank" rel="noopener noreferrer">Open guided setup</a>.</p>
 </div>

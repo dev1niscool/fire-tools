@@ -8,7 +8,7 @@ The desktop app supports tablet changes on Windows and Linux. Its macOS launcher
 
 ## Use Fire Tools in Chrome
 
-Open **Browser tools (experimental)** on a computer, enable USB debugging on the Fire tablet and choose **Connect tablet**. Chrome handles the USB connection directly. You can preview debloat or ad changes, install the exact audited Google APKs, and save a tablet report. The page identifies its supported operations and firmware limits. [Open browser tools](https://dev1niscool.github.io/fire-tools/browser.html)
+Open **Browser tools (experimental)** on a computer, enable USB debugging on the Fire tablet and choose **Connect tablet**. Chrome handles the USB connection directly. You can preview debloat or ad changes, install the audited Google APKs, and save a tablet report. To install F-Droid or another standalone APK, choose **Install an APK**, review the local file and confirm. [Open browser tools](https://dev1niscool.github.io/fire-tools/browser.html) · [Install an APK](https://dev1niscool.github.io/fire-tools/browser.html#install-apk)
 
 ## Use a personal Google APK bundle
 

@@ -24,16 +24,19 @@ class Page:
     icon: str
     group: str
     keywords: str
+    fragment: str = ""
 
     @property
     def url(self):
-        return f"{self.slug}.html"
+        url = f"{self.slug}.html"
+        return f"{url}#{self.fragment}" if self.fragment else url
 
 
-PAGES = (
+GUIDE_LINKS = (
     Page("index", "Overview", "A field guide to setting up and managing Amazon Fire tablets.", "book", "Get started", "start home documentation"),
     Page("tutorial", "Guided setup", "Choose your tablet, Fire OS version and goals. Follow your instructions one section at a time.", "book", "Get started", "tutorial walkthrough personalized wizard beginner step by step next model firmware Google Play ads debloat"),
     Page("browser", "Browser tools", "Connect your Fire tablet directly to desktop Chrome over USB. This experimental version runs on this page.", "plug", "Experimental", "experimental WebUSB browser only ADB Google Play install APK debloat ads animations updates DNS undo inventory"),
+    Page("browser", "Install an APK", "Choose a standalone Android app on your computer and install it on your Fire tablet over USB.", "grid", "Experimental", "sideload local file F-Droid fdroid upload Chrome Edge WebUSB", fragment="install-apk"),
     Page("setup", "Setup", "Install Fire Tools on your computer and connect your tablet over USB.", "plug", "Get started", "install launcher windows linux macos demo adb driver usb debugging developer options"),
     Page("drivers", "USB drivers", "Find out whether Windows needs an ADB driver and what the driver audit verified.", "plug", "Get started", "windows 10 11 linux mac usb mtp rsa unauthorized driver installation amazon adb signature catalog dpinst xda"),
     Page("compatibility", "Tablet models", "Identify your Fire tablet generation, Android API level and processor architecture.", "tablet", "Get started", "compatibility model generation android sdk abi hd 10 hd 8 max 11 fire 7"),
@@ -48,6 +51,7 @@ PAGES = (
     Page("apkmirror", "APKMirror audit", "Compare the Google APKs used by Toolbox v46 and verify the files you download.", "shield", "Project", "apk mirror apkmirror audit malware virus safety signatures hash sha256 google lineage rea catalog xda offline verify"),
     Page("resources", "Source & safety", "Inspect the code, read the audit and find the original project references.", "code", "Project", "github security malware viruses privacy trust license resources xda forum issue source code"),
 )
+PAGES = tuple(page for page in GUIDE_LINKS if not page.fragment)
 BY_SLUG = {page.slug: page for page in PAGES}
 
 
@@ -72,7 +76,7 @@ def nav(page, mobile=False):
     sections = []
     for group in GROUPS:
         links = []
-        for item in (item for item in PAGES if item.group == group):
+        for item in (item for item in GUIDE_LINKS if item.group == group):
             current = ' aria-current="page"' if page == item else ""
             links.append(f'<a href="{item.url}"{current}>{icon(item.icon, 18)}<span>{escape(item.title)}</span></a>')
         sections.append(f'<div class="nav-group"><p>{group}</p>{"".join(links)}</div>')
@@ -116,7 +120,7 @@ def article(page):
 
 def search_links():
     links = []
-    for page in PAGES:
+    for page in GUIDE_LINKS:
         terms = escape(f"{page.title} {page.intro} {page.keywords}", quote=True)
         links.append(f'<a class="search-hit" href="{page.url}" data-search="{terms}">'
                      f'{icon(page.icon, 18)}<span><strong>{escape(page.title)}</strong>'

@@ -15,6 +15,7 @@ import argparse
 from functools import partial
 import hashlib
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from io import BytesIO
 import os
 import re
 from pathlib import Path
@@ -23,6 +24,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 from threading import Thread
+from zipfile import ZipFile
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -103,6 +105,89 @@ def install_and_verify(page, package_ids):
     assert page.evaluate("mockTablet.installs") == package_ids, page.locator("#web-log").text_content()
     assert page.evaluate("mockTablet.reads") == package_ids, page.locator("#web-log").text_content()
     assert "Open Play Store" in page.locator("#web-log").text_content()
+
+
+def standalone_fixture(package):
+    # The simulated package manager handles acceptance. The real browser sees
+    # an ordinary ZIP with a root AndroidManifest.xml outside its Google catalog.
+    contents = BytesIO()
+    with ZipFile(contents, "w") as archive:
+        archive.writestr("AndroidManifest.xml", f'<manifest package="{package}"/>')
+    return contents.getvalue()
+
+
+def run_local_apk(browser, url):
+    page = browser.new_page()
+    page.add_init_script(path=HERE / "fakeusb.js")
+    errors = []
+    requests = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.on("request", lambda request: requests.append((request.method, request.url)))
+    page.goto(url + "#install-apk")
+    expect(page.locator("#web-tab-apk")).to_have_attribute("aria-selected", "true")
+    picker = page.locator("#web-local-apk")
+    review = page.locator("#web-local-review")
+    confirm = page.locator("#web-confirm")
+    details = page.locator("#web-preview-details")
+    message = page.locator("#web-message")
+    pending = standalone_fixture("org.example.first")
+    package = "org.example.selected"
+    selected = standalone_fixture(package)
+    digest = hashlib.sha256(selected).hexdigest()
+    assert len(selected) != len(pending)
+
+    def choose(name, contents):
+        picker.set_input_files({
+            "name": name, "mimeType": "application/vnd.android.package-archive", "buffer": contents
+        })
+
+    try:
+        choose("First.apk", pending)
+        expect(review).to_be_disabled()
+        page.locator("#web-connect").click()
+        expect(page.locator("#web-identity")).to_contain_text("KFTUWI")
+        review.click()
+        expect(details).to_contain_text("First.apk")
+        page.locator("#web-cancel").click()
+        expect(message).to_contain_text("Preview canceled")
+
+        review.click()
+        expect(confirm).to_be_enabled()
+        choose("Arbitrary App.apk", selected)
+        expect(page.locator("#web-review")).to_be_hidden()
+        assert not page.evaluate("mockTablet.commands.some(cmd => cmd.startsWith('cmd package install '))")
+
+        page.evaluate("(record) => mockTablet.filesBySize = record", {str(len(selected)): [package, 1]})
+        review.click()
+        expect(details).to_contain_text("Arbitrary App.apk")
+        expect(details).to_contain_text(digest)
+        confirm.click()
+        expect(review).to_be_enabled()
+        expect(message).to_contain_text(re.compile("success|installed", re.I))
+        expect(message).to_have_attribute("data-error", "false")
+        assert page.evaluate("mockTablet.installs") == [package]
+        received = page.evaluate("""async id => {
+            const blob = new Blob(mockTablet.installed[id].blocks);
+            return Array.from(new Uint8Array(await blob.arrayBuffer()));
+        }""", package)
+        assert bytes(received) == selected
+
+        # The tablet rejects an otherwise reviewable file. Surface its error.
+        choose("Rejected.apk", pending)
+        review.click()
+        expect(details).to_contain_text("Rejected.apk")
+        confirm.click()
+        expect(review).to_be_enabled()
+        expect(message).to_contain_text("INSTALL_FAILED_INVALID_APK")
+        expect(message).to_have_attribute("data-error", "true")
+        assert page.evaluate("mockTablet.installs") == [package]
+        assert not page.evaluate("mockTablet.failures")
+        assert not errors, errors
+        assert all(method == "GET" and target.startswith(url.rsplit("/", 1)[0] + "/")
+                   for method, target in requests), requests
+        print("Passed standalone APK review, cancel, reselection, exact USB bytes and tablet rejection.", flush=True)
+    finally:
+        page.context.close()
 
 
 def corrupt_saved_apk(page):
@@ -275,6 +360,7 @@ def run(browser, url, apks):
     assert not errors, errors
     print("Passed disconnect with an unconfirmed change.")
     page.context.close()
+    run_local_apk(browser, url)
     run_saved_apks(browser, url, apks)
 
 

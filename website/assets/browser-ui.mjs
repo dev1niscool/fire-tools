@@ -1,11 +1,16 @@
 import { connectDevice, readInventory, withDeviceLock } from "./browser-device.mjs";
 import { inspectApks, previewGoogle, savePack, loadPack } from "./browser-apks.mjs";
+import { previewLocalApk } from "./browser-local-apk.mjs";
 import { forgetPack } from "./browser-apk-library.mjs";
 import { changeActions, previewChange } from "./browser-changes.mjs";
 import { readReport, createInventoryExport, previewSharedFile } from "./browser-report.mjs";
 
 const get = id => document.getElementById("web-" + id);
-const tabs = ["google", "changes", "device"].map(name => get("tab-" + name));
+const tabs = ["google", "apk", "changes", "device"].map(name => get("tab-" + name));
+const tabRoutes = new Map(tabs.map(tab => [tab, "#" + tab.id]));
+tabRoutes.set(get("tab-google"), "");
+tabRoutes.set(get("tab-apk"), "#install-apk");
+const browserNav = document.querySelectorAll('.page-links a[href="browser.html"], .page-links a[href="browser.html#install-apk"]');
 const supportsUsb = window.isSecureContext && typeof navigator.usb?.requestDevice === "function";
 let session = null;
 let task = null;
@@ -47,6 +52,7 @@ function refresh() {
   const busy = Boolean(task);
   const writable = Boolean(session?.canWrite && navigator.locks);
   const selected = selectedApks().length > 0;
+  if (!busy) syncTabWithLocation();
   get("connect").hidden = Boolean(session) || connecting;
   get("connect").disabled = busy || !supportsUsb;
   get("disconnect").hidden = !session && !connecting;
@@ -63,6 +69,8 @@ function refresh() {
   get("pack-forget").disabled = busy;
   get("inspect").disabled = busy || !selected || !window.crypto?.subtle;
   get("google-review").disabled = busy || !selected || !writable;
+  get("local-apk").disabled = busy;
+  get("local-review").disabled = busy || !writable || !get("local-apk").files.length;
   for (const id of ["change-review", "inventory", "read-report", "export"]) {
     get(id).disabled = busy || !session;
   }
@@ -182,27 +190,55 @@ get("disconnect").addEventListener("click", () => {
   });
 });
 
-function showTab(tab, focus) {
-  clearReview();
-  clearFile();
-  for (const item of tabs) {
-    const visible = item === tab;
-    item.setAttribute("aria-selected", String(visible));
-    item.tabIndex = visible ? 0 : -1;
-    document.getElementById(item.getAttribute("aria-controls")).hidden = !visible;
+function syncTabWithLocation() {
+  const tab = tabs.find(item => tabRoutes.get(item) === location.hash);
+  if (!tab) return;
+  if (tab.getAttribute("aria-selected") !== "true") {
+    clearReview();
+    clearFile();
+    for (const item of tabs) {
+      const visible = item === tab;
+      item.setAttribute("aria-selected", String(visible));
+      item.tabIndex = visible ? 0 : -1;
+      document.getElementById(item.getAttribute("aria-controls")).hidden = !visible;
+    }
   }
-  if (focus) tab.focus();
-  refresh();
+  const current = tab === get("tab-apk") ? "browser.html#install-apk" : "browser.html";
+  for (const link of browserNav) {
+    if (link.getAttribute("href") === current) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  }
 }
+
+function activateTab(tab, focus) {
+  const hash = tabRoutes.get(tab);
+  if (location.hash !== hash) history.pushState(null, "", location.pathname + location.search + hash);
+  refresh();
+  if (focus) tab.focus({preventScroll: true});
+}
+window.addEventListener("hashchange", refresh);
+
+// Same-document guide and search links must keep the live USB session.
+document.addEventListener("click", event => {
+  const link = event.target.closest('a[href="browser.html"], a[href="browser.html#install-apk"], a[href="#install-apk"]');
+  if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey ||
+      event.altKey || event.shiftKey || link.target || link.hasAttribute("download")) return;
+  event.preventDefault();
+  document.querySelector("#search-dialog[open]")?.close();
+  document.querySelector(".mobile-menu").open = false;
+  const tab = link.hash ? get("tab-apk") : get("tab-google");
+  activateTab(tab, !task);
+  if (!task) (link.hash ? get("workspace-heading") : get("connection-heading")).closest(".web-panel").scrollIntoView();
+});
 for (const [index, tab] of tabs.entries()) {
-  tab.addEventListener("click", () => { if (!task && tab.getAttribute("aria-selected") !== "true") showTab(tab, false); });
+  tab.addEventListener("click", () => { if (!task) activateTab(tab, false); });
   tab.addEventListener("keydown", event => {
     if (task) return;
     const indices = {ArrowRight: (index + 1) % tabs.length, ArrowLeft: (index + tabs.length - 1) % tabs.length,
       Home: 0, End: tabs.length - 1};
     if (!Object.hasOwn(indices, event.key)) return;
     event.preventDefault();
-    showTab(tabs[indices[event.key]], true);
+    activateTab(tabs[indices[event.key]], true);
   });
 }
 
@@ -318,6 +354,21 @@ get("inspect").addEventListener("click", () => {
 get("google-review").addEventListener("click", () => {
   const files = selectedApks();
   preview("google-review", target => previewGoogle(target, target.device, files));
+});
+get("local-apk").addEventListener("change", () => {
+  clearReview();
+  get("message").textContent = "";
+  refresh();
+});
+get("local-review").addEventListener("click", () => {
+  const picker = get("local-apk");
+  const file = picker.files[0];
+  if (!file) return;
+  preview("local-review", async target => {
+    const plan = await previewLocalApk(target, file);
+    if (picker.files[0] !== file) throw new Error("The selected APK changed. Review the file again.");
+    return plan;
+  });
 });
 
 const actions = get("action");

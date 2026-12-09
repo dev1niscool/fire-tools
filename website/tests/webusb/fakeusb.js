@@ -270,7 +270,10 @@
         channel.size += body.length;
         if (channel.size === channel.expect) {
           const record = data.filesBySize[String(channel.size)];
-          if (!record) throw Error("Unknown size " + channel.size);
+          if (!record) {
+            finishShell(channel, "Failure [INSTALL_FAILED_INVALID_APK]", 1);
+            return;
+          }
           const [id, versionCode] = record;
           data.installed[id] = { versionCode, size: channel.size, blocks: channel.chunks };
           data.packages[id] = 0;
